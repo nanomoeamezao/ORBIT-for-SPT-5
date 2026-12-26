@@ -13,7 +13,9 @@ obj/
 
 # Local-only dev folders
 dashboard/
-scripts/
+/scripts/*
+!/scripts/Package.ps1
+!/scripts/PackageNavigation.py
 dist/
 notes/
 .claude/
@@ -39,6 +41,7 @@ tests/
 !/tests/LoggingSettingsHarness/
 !/tests/PatrolMedicineHarness/
 !/tests/ManagedHandoffRegression/
+!/tests/Spt5Regression/
 !/tests/SquadTravelHarness/
 /tests/SquadTravelHarness/*.Generated.cs
 !/tests/ExtractionHarness/
@@ -67,3 +70,7 @@ tests/
 /dashboard.cmd
 /publish.sh
 /work/
+/spt-path.txt
+/docs/superpowers/
+/.superpowers/
+__pycache__/

@@ -15,6 +15,13 @@ public static class UpdateNotes
 
     public static readonly Note[] All =
     [
+        new("1.0.1-test.1", "25 December 2026", "SPT 5 solo navigation test",
+        [
+            new("SAIN and patrols", [
+                "OpenAI Codex adapted rootdarkarchon's patrol recovery changes from ORBIT PR 24 to the MrFums port. Bots check generated destinations against connected ground and retry after the leader moves.",
+                "Both SAIN combat and squad actions own movement while active. Disable SAIN Extract Behavior and restart so ORBIT handles extraction."
+            ])
+        ]),
         new("1.0.0", "Release candidate 1", "SPT 5.0",
         [
             new("SPT 5.0", [

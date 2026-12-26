@@ -10,7 +10,7 @@ using Orbit.Quests;
 using Orbit.Sain;
 using Orbit.Server;
 using Orbit.Systems;
-using SPT.Common.Http;
+using SPTushonka.Common.Http;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
@@ -26,14 +26,18 @@ void Check(bool ok, string description)
 string Id(int number) => number.ToString("x24");
 QuestCondition Condition(int id, string type) => new() { Id = Id(id), ConditionType = type, DynamicLocale = false };
 Quest Task(int id, string name, List<QuestCondition> start, List<QuestCondition> finish) => new() {
-    Id = Id(id), QuestName = name, Name = Id(id) + " name", Description = "", Location = "any", Side = "Pmc",
+    Id = Id(id), Name = Id(id) + " name", Description = "", Location = "any", Side = "Pmc",
     Type = default, TraderId = Id(1), Image = "", CanShowNotificationsInGame = true, Restartable = false,
-    Conditions = new() { AvailableForStart = start, AvailableForFinish = finish }
+    Conditions = new() { AvailableForStart = start, AvailableForFinish = finish, Fail = [] },
+    Localization = new() { ["en"] = new() { [Id(id) + " name"] = name } },
+    FailMessageText = "", Note = "", IsKey = false, InstantComplete = false, SecretQuest = false,
+    StartedMessageText = "", SuccessMessageText = "", DeclinePlayerMessage = "", CompletePlayerMessage = "",
+    Status = default, ChangeQuestMessageText = "", ProgressSource = "eft", RankingModes = [], GameModes = [], ArenaLocations = []
 };
 var threshold = Condition(10, "Level") with { CompareMethod = ">=", Value = 35 };
 var prerequisite = Condition(11, "Quest") with { Target = new(null, Id(1)), Status = [QuestStatusEnum.Success] };
 var plant = Condition(12, "PlaceBeacon") with { ZoneId = "custom_zone", Target = new(null, "beacon") };
-var visit = Condition(13, "CounterCreator") with { Counter = new() { Conditions = [
+var visit = Condition(13, "CounterCreator") with { Counter = new() { Id = Id(14), Conditions = [
     new() { ConditionType = "VisitPlace", Target = new(null, "office") },
     new() { ConditionType = "Location", Target = new(["bigmap"], null) }
 ] } };
@@ -56,7 +60,7 @@ RequestHandler.Json = JsonSerializer.Serialize(rows.Append(new QuestDestination 
 var world = Singleton<GameWorld>.Instance = new();
 var player = new Player();
 world.AllAlivePlayersList.Add(player);
-var state = new QuestDataClass { Id = Id(2), Status = EFT.Quests.EQuestStatus.Started };
+var state = new EFT.Quests.QuestStatusData { Id = Id(2), Status = EFT.Quests.EQuestStatus.Started };
 player.Profile.QuestsData.Add(state);
 var system = new WaypointSystem();
 system.Load();
@@ -93,17 +97,13 @@ int Frequency(QuestMainPool pool, int level)
 }
 var settings = ServerConfig.MainObjectives;
 var wireOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
-var clientOptions = new Newtonsoft.Json.JsonSerializerSettings
-{
-    ContractResolver = new Newtonsoft.Json.Serialization.DefaultContractResolver
-        { NamingStrategy = new Newtonsoft.Json.Serialization.SnakeCaseNamingStrategy() }
-};
+var clientOptions = OrbitJson.With(JsonNamingPolicy.SnakeCaseLower);
 var old = JsonSerializer.Deserialize<QuestSelectionSettings>("{}", wireOptions);
 Check(old is { IncludeModdedQuests: true, BoostActivePlayerQuests: true, ActivePlayerQuestMultiplier: 4f },
     "an older preset inherits the new defaults");
 var wire = JsonSerializer.Serialize(new QuestSelectionSettings
     { IncludeModdedQuests=false, BoostActivePlayerQuests=false, ActivePlayerQuestMultiplier=6.5f }, wireOptions);
-var roundTrip = Newtonsoft.Json.JsonConvert.DeserializeObject<QuestSelectionSettings>(wire,clientOptions);
+var roundTrip = OrbitJson.Deserialize<QuestSelectionSettings>(wire, clientOptions);
 Check(roundTrip is { IncludeModdedQuests: false, BoostActivePlayerQuests: false, ActivePlayerQuestMultiplier: 6.5f },
     "saved server values survive the client wire format");
 var weighted = Pool();
@@ -130,7 +130,7 @@ reachable.Remove(points[1].Id);
 Pool().Pick(35, p => ReferenceEquals(p.Target, t1), Draw, out var finished);
 Check(!finished.Active && finished.Title == modPlant.Title, "unreachable remaining step cannot boost finished one");
 var teammate = new Player();
-teammate.Profile.QuestsData.Add(new QuestDataClass { Id = Id(2), Status = EFT.Quests.EQuestStatus.Started });
+teammate.Profile.QuestsData.Add(new() { Id = Id(2), Status = EFT.Quests.EQuestStatus.Started });
 world.AllAlivePlayersList.Add(teammate);
 Pool().Pick(35, p => ReferenceEquals(p.Target,t1), Draw, out var shared);
 Check(shared.Active, "a second human still needs the reachable step");

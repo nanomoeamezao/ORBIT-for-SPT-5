@@ -95,6 +95,12 @@ public partial class WaypointSystem
             CancelDispatch(squad);
     }
 
+    internal void RefreshDispatchOrigin(Squad squad)
+    {
+        CancelDispatch(squad);
+        ClearSquadUnreachability(squad);
+    }
+
     internal void RefreshLootEntry(Squad squad, Vector2Int cell)
     {
         // Discard searches started at a distant origin before clearing their cached failures.
@@ -183,8 +189,19 @@ public partial class WaypointSystem
         foreach (var point in corpses)
         {
             yield return null;
-            if (_waypointCells.ContainsKey(point.Id) && NeedsDispatchPath(point, squad))
-            { IsWaypointReachable(point, squad); _dispatchSearches[squad].Queries++; }
+            foreach (var step in PrepareDispatchPath(_dispatchSearches[squad], point, squad)) yield return step;
+        }
+    }
+
+    private IEnumerable<Waypoint> PrepareDispatchPath(DispatchSearch search, Waypoint point, Squad squad)
+    {
+        if (!_waypointCells.ContainsKey(point.Id) || !NeedsDispatchPath(point, squad)) yield break;
+        foreach (var step in CheckWaypointReachability(point, squad))
+        {
+            if (step.HasValue) yield break;
+            search.Queries++;
+            yield return null;
+            if (!_waypointCells.ContainsKey(point.Id)) yield break;
         }
     }
 
@@ -203,8 +220,7 @@ public partial class WaypointSystem
                 || point.Category == WaypointCategory.Quest && !SquadOwnsQuest(squad, point)
                 || !SquadCanUseWaypoint(squad, IsSquadPmc(squad), point)) continue;
             yield return null;
-            if (_waypointCells.ContainsKey(point.Id) && NeedsDispatchPath(point, squad))
-            { IsWaypointReachable(point, squad); search.Queries++; }
+            foreach (var step in PrepareDispatchPath(search, point, squad)) yield return step;
         }
         _cachedDispatchPick = true;
         Waypoint pick;
@@ -221,6 +237,29 @@ public partial class WaypointSystem
         foreach (var cell in cells)
             foreach (var point in SearchCell(search, entity, cell))
             { yield return point; if (point != null) yield break; }
+    }
+
+    private IEnumerable<Waypoint> SearchBeyondLocalArea(DispatchSearch search, Entity entity, Vector2Int center)
+    {
+        if (!FactionLocalOnly(entity))
+        {
+            foreach (var point in SearchFar(search, entity)) yield return point;
+            yield break;
+        }
+
+        if (!IsSquadIslanded(entity) || ((Squad)entity).ConsecutiveDispatchFailures != IslandedFailureThreshold)
+            yield break;
+        Log.Debug($"{entity} local area exhausted after {IslandedFailureThreshold} dispatch failures: searching outward from cell {center}");
+        for (var ring = 2; ring <= 3; ring++)
+            for (var dx = -ring; dx <= ring; dx++)
+                for (var dy = -ring; dy <= ring; dy++)
+                {
+                    if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != ring) continue;
+                    var cell = center + new Vector2Int(dx, dy);
+                    if (!IsValidCell(cell) || !_cells[cell.x, cell.y].HasWaypoints) continue;
+                    foreach (var point in SearchCell(search, entity, cell))
+                    { yield return point; if (point != null) yield break; }
+                }
     }
     private IEnumerable<Waypoint> SearchInvestigation(DispatchSearch search, Entity entity, Vector3 position)
     {
@@ -372,8 +411,7 @@ public partial class WaypointSystem
                 foreach (var point in SearchCell(search, entity, requestCoords))
                 { yield return point; if (point != null) yield break; }
             }
-            if (!FactionLocalOnly(entity))
-                foreach (var point in SearchFar(search, entity)) yield return point;
+            foreach (var point in SearchBeyondLocalArea(search, entity, requestCoords)) yield return point;
             yield break;
         }
 
@@ -403,8 +441,7 @@ public partial class WaypointSystem
             foreach (var point in SearchCell(search, entity, requestCoords))
             { yield return point; if (point != null) yield break; }
         }
-        if (!FactionLocalOnly(entity))
-            foreach (var point in SearchFar(search, entity)) yield return point;
+        foreach (var point in SearchBeyondLocalArea(search, entity, requestCoords)) yield return point;
     }
 
 

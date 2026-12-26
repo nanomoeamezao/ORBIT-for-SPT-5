@@ -20,7 +20,8 @@ public class OrbitMoverHandoffFallbackPatch : ModulePatch
         if (bot == null || bot.IsDead) return null;
         var agent = OrbitSingleton<BotRoster>.Instance?.GetAgent(bot);
         return agent != null && Orbit.Helpers.Same.Ref(agent.Bot, bot) && !agent.IsActive && !agent.IsDormant
-            && agent.Stuck.Recovery.HandoffPending ? agent.Stuck.Recovery : null;
+            && agent.Stuck.Recovery.HandoffPending && !Orbit.Brain.OrbitBrainLayer.SainOwnsLayer(bot)
+            ? agent.Stuck.Recovery : null;
     }
 
     [PatchPrefix]
@@ -40,6 +41,10 @@ public class OrbitMoverHandoffLinkedPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
         => typeof(BotMover).GetMethod(nameof(BotMover.SetPlayerToNavMesh));
+
+    [PatchPrefix]
+    public static void Prefix(BotMover __instance)
+        => OrbitMoverHandoffFallbackPatch.Pending(__instance)?.BeginDeferredNativeLink(__instance);
 
     [PatchPostfix]
     public static void Postfix(BotMover __instance, EBotLinkResult __result)

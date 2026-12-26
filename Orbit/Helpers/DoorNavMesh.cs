@@ -63,6 +63,7 @@ public static class DoorNavMesh
         if (door == null) return false;
         var link = GetLink(door);
         if (link?.Carver_Closed == null) return false;
+        if (link.Carver_Closed.carving) Orbit.Api.OrbitDoorEvents.NavigationChanged();
         link.Carver_Closed.carving = false;
         _carverOpenedDoorIds.Add(door.GetInstanceID());
         return true;
@@ -78,6 +79,7 @@ public static class DoorNavMesh
         if (door == null) return false;
         var link = GetLink(door);
         if (link?.Carver_Closed == null) return false;
+        if (!link.Carver_Closed.carving) Orbit.Api.OrbitDoorEvents.NavigationChanged();
         link.Carver_Closed.carving = true;
         _carverOpenedDoorIds.Remove(door.GetInstanceID());
         return true;

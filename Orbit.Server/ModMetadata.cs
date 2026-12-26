@@ -10,8 +10,8 @@ public record OrbitServerMetadata : IModMetadata, IModBlazorMetadata
     public string ModGuid { get; init; } = "com.chazut.orbit.server";
     public string Name { get; init; } = "ORBIT Server";
     public string Author { get; init; } = "Chazut";
-    public List<string>? Contributors { get; init; }
-    public SemVerVersion Version { get; init; } = new("1.0.0");
+    public List<string>? Contributors { get; init; } = ["MrFums", "rootdarkarchon", "OpenAI Codex"];
+    public SemVerVersion Version { get; init; } = new("1.0.1-test.1");
     public SemVerRange SptVersion { get; init; } = new("~5.0.0-0"); // SPT 5.0: "-0" admits pre-releases such as 5.0.0-BLEEDINGEDGEMODS
     public bool HasPrepatcher { get; init; }
     public List<string>? Incompatibilities { get; init; }

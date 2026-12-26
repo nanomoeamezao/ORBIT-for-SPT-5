@@ -49,6 +49,7 @@ public partial class WaypointSystem
 
     private readonly BotsController _botsController;
     private readonly SpawnEntryPoints _spawnEntryPoints;
+    private readonly SyntheticPatrolConnectivity _syntheticConnectivity;
     private readonly ConfigBundle<WaypointConfig.MapZone> _zoneConfig;
     private readonly List<Zone> _zones;
     private readonly Vector2[,] _advectionField;
@@ -188,6 +189,11 @@ public partial class WaypointSystem
         for (var cy = 0; cy < _gridSize.y; cy++)
             foreach (var point in _cells[cx, cy].Waypoints)
                 if (point.Category == WaypointCategory.Exfil) _exfilPoints.Add(point);
+
+        var connectivityAnchors = new List<Vector3>();
+        _spawnEntryPoints.CollectPositions(connectivityAnchors);
+        foreach (var point in _exfilPoints) connectivityAnchors.Add(point.Position);
+        _syntheticConnectivity = new SyntheticPatrolConnectivity(connectivityAnchors);
 
         InitializeOperations();
         InitializeRush();
@@ -2303,11 +2309,22 @@ public partial class WaypointSystem
 
     public bool IsReachableFromPosition(Vector3 from, Vector3 to)
     {
-        if (!CalculateTimedPath(from, to, _reachabilityScratchPath, TransitionPhase.WaypointPath, "position reachability", -1))
-            return false;
-        var status = _reachabilityScratchPath.status;
-        return status == NavMeshPathStatus.PathComplete
-               || Navigation.PathStitch.TryStitch(from, to, status, _reachabilityScratchPath.corners, out _);
+        foreach (var result in CheckPositionReachability(from, to))
+            if (result.HasValue) return result.Value;
+        return false;
+    }
+
+    private IEnumerable<bool?> CheckPositionReachability(Vector3 from, Vector3 to)
+    {
+        const string query = "position reachability";
+        var path = StartReachabilityPath(from, to, query, -1);
+        yield return null;
+        while (path.Stitch?.Pending == true)
+        {
+            ContinueReachabilityPath(path.Stitch, query, -1);
+            yield return null;
+        }
+        yield return path.Reaches(to);
     }
 
     private static bool CalculateTimedPath(Vector3 from, Vector3 to, NavMeshPath path,
@@ -2319,6 +2336,46 @@ public partial class WaypointSystem
 
     private bool IsWaypointReachable(Waypoint loc, Squad squad, Vector3? memberOrigin = null, Agent member = null)
     {
+        foreach (var result in CheckWaypointReachability(loc, squad, memberOrigin, member))
+            if (result.HasValue) return result.Value;
+        return false;
+    }
+
+    private IEnumerable<bool?> CheckWaypointReachability(Waypoint loc, Squad squad,
+        Vector3? memberOrigin = null, Agent member = null)
+    {
+        if (TryReachabilityWithoutPath(loc, squad, memberOrigin, member, out var reachable, out var origin))
+        {
+            yield return reachable;
+            yield break;
+        }
+        var path = StartReachabilityPath(origin, loc.Position, loc.Name, squad?.Id ?? -1);
+        yield return null;
+        while (path.Stitch?.Pending == true)
+        {
+            ContinueReachabilityPath(path.Stitch, loc.Name, squad?.Id ?? -1);
+            yield return null;
+        }
+        if (loc.Category == WaypointCategory.Synthetic && path.Reaches(loc.Position))
+        {
+            foreach (var step in _syntheticConnectivity.Check(loc.Id, WorldToCell(loc.Position), loc.Position))
+                yield return null;
+            if (!_syntheticConnectivity.Allows(loc.Id))
+            {
+                yield return false;
+                yield break;
+            }
+        }
+        yield return ApplyReachability(loc, squad, memberOrigin, member, origin, path);
+    }
+
+    private bool TryReachabilityWithoutPath(Waypoint loc, Squad squad, Vector3? memberOrigin, Agent member,
+        out bool reachable, out Vector3 origin)
+    {
+        reachable = false;
+        origin = default;
+        if (loc.Category == WaypointCategory.Synthetic && !_syntheticConnectivity.Allows(loc.Id))
+            return true;
         var squadId = squad?.Id ?? -1;
         // A member testing a physical pickup can be on a different island or side
         // of a partition from the leader. Its negative result is stored per member.
@@ -2328,37 +2385,58 @@ public partial class WaypointSystem
             && _squadUnreachable.TryGetValue(squadId, out unreachableForSquad)
             && unreachableForSquad.Contains(loc.Id))
         {
-            return false;
+            return true;
         }
 
         // A shared positive result must not override a failure from this squad's current side.
         // Members additionally validate their own route before granting access to a new pickup.
-        if (!memberOrigin.HasValue && _pathReachable.Contains(loc.Id)) return true;
+        if (!memberOrigin.HasValue && _pathReachable.Contains(loc.Id))
+            return reachable = true;
 
         // A prepared cell is selected without starting new paths. Runtime additions or a
         // cache invalidation are handled by the next bounded search, never a surprise burst.
-        if (_cachedDispatchPick) return false;
+        if (_cachedDispatchPick) return true;
 
         var leaderBot = squad?.Leader?.Bot;
-        if (leaderBot == null) return true; // can't verify yet — let the caller proceed
+        if (leaderBot == null) return reachable = true; // can't verify yet — let the caller proceed
+        origin = memberOrigin ?? leaderBot.Position;
+        return false;
+    }
 
+    private readonly record struct ReachabilityPath(NavMeshPathStatus Status, Vector3[] DirectCorners, PathStitch.Search Stitch)
+    {
+        internal Vector3[] Corners => Stitch?.Corners ?? DirectCorners;
+        internal bool Reaches(Vector3 target)
+            => (Status == NavMeshPathStatus.PathComplete || Stitch?.Corners != null)
+                && Corners is { Length: > 0 } corners && (corners[^1] - target).sqrMagnitude <= 1f;
+    }
+
+    private ReachabilityPath StartReachabilityPath(Vector3 origin, Vector3 target, string name, int squadId)
+    {
         var path = _reachabilityScratchPath;
-        var origin = memberOrigin ?? leaderBot.Position;
-        var reachable = CalculateTimedPath(origin, loc.Position, path, TransitionPhase.WaypointPath, loc.Name, squadId)
-                        && path.status == NavMeshPathStatus.PathComplete;
+        var found = CalculateTimedPath(origin, target, path, TransitionPhase.WaypointPath, name, squadId);
+        var status = found ? path.status : NavMeshPathStatus.PathInvalid;
+        Vector3[] corners = found ? (Vector3[])path.corners : Array.Empty<Vector3>();
+        return new(status, corners, PathStitch.Begin(origin, target, status, corners));
+    }
+
+    private static void ContinueReachabilityPath(PathStitch.Search search, string name, int squadId)
+    {
+        using var timing = PerformanceJournal.Measure(TransitionPhase.WaypointPath, "path-query", name, squadId);
+        search.Step();
+    }
+
+    private bool ApplyReachability(Waypoint loc, Squad squad, Vector3? memberOrigin, Agent member,
+        Vector3 origin, ReachabilityPath path)
+    {
+        var squadId = squad?.Id ?? -1;
+        bool personalLootRoute = member != null && loc.Category is WaypointCategory.LooseLoot or WaypointCategory.ContainerLoot;
         // Unity can report Complete after snapping the destination to another surface. Both
         // endpoints are ground positions: a route stopping below the target is not an arrival.
-        var corners = path.corners;
-        reachable = reachable && corners.Length > 0
-                    && (corners[corners.Length - 1] - loc.Position).sqrMagnitude <= 1f;
         // A long route can come back partial from the search limit alone (Reserve D-2): try
         // stepping stones before calling it blocked.
-        if (!reachable && Navigation.PathStitch.TryStitch(origin, loc.Position, path.status, corners, out var stitched))
-        {
-            reachable = true;
-            corners = stitched;
-            Log.Debug($"{loc} reached by stitched route ({stitched.Length} corners) after a partial path from {origin}");
-        }
+        var corners = path.Corners;
+        var reachable = path.Reaches(loc.Position);
         // A partial approach from the power station facade stops too far from the lock
         // for the generic endpoint test. Only actual loot inside Voron's room gets this door.
         loc.VoronLootDoor = VoronLootApproach.RoomDoor(loc, _voronLootDoor);
@@ -2400,7 +2478,7 @@ public partial class WaypointSystem
             {
                 loc.LockedDoorsOnPath = nearbyLocked;
                 _pathReachable.Add(loc.Id);
-                Log.Debug($"{loc.Category} {loc} unreachable by direct path (status={path.status}) but {nearbyLocked?.Count ?? 0} locked door(s), Voron entrance={loc.VoronLootDoor != null}; keeping as PMC force-unlock candidate (origin={origin}, member={memberOrigin.HasValue}, squad={squadId}, endpoint={(corners.Length > 0 ? corners[corners.Length - 1].ToString() : "none")})");
+                Log.Debug($"{loc.Category} {loc} unreachable by direct path (status={path.Status}) but {nearbyLocked?.Count ?? 0} locked door(s), Voron entrance={loc.VoronLootDoor != null}; keeping as PMC force-unlock candidate (origin={origin}, member={memberOrigin.HasValue}, squad={squadId}, endpoint={(corners.Length > 0 ? corners[corners.Length - 1].ToString() : "none")})");
                 return true;
             }
         }
@@ -2410,14 +2488,14 @@ public partial class WaypointSystem
         // reachable from every other squad.
         if (!personalLootRoute && squadId >= 0)
         {
-            if (unreachableForSquad == null)
+            if (!_squadUnreachable.TryGetValue(squadId, out var unreachableForSquad))
             {
                 unreachableForSquad = new HashSet<int>();
                 _squadUnreachable[squadId] = unreachableForSquad;
             }
             unreachableForSquad.Add(loc.Id);
         }
-        Log.Debug($"{loc.Category} {loc} unreachable from {member ?? squad?.Leader} pos {origin} (path status={path.status}, personalLootRoute={personalLootRoute})");
+        Log.Debug($"{loc.Category} {loc} unreachable from {member ?? squad?.Leader} pos {origin} (path status={path.Status}, personalLootRoute={personalLootRoute})");
         return false;
     }
 

@@ -26,6 +26,7 @@ internal sealed class OrbitMovementRecovery
     // Animation can run between registration and the first layer selection.
     // Constrain the very first native fallback just like a later handoff.
     internal bool HandoffPending { get; private set; } = true;
+    private bool _deferredHandoff;
     private float _nextHandoffProbe, _nextHandoffReport;
 
     // Support-loss tracking; the trigger names are what the recovery log lines print.
@@ -263,7 +264,28 @@ internal sealed class OrbitMovementRecovery
         _anchorAt = Time.time;
     }
 
-    internal void CancelHandoff() => HandoffPending = false;
+    internal void CancelHandoff()
+    {
+        HandoffPending = false;
+        _deferredHandoff = false;
+    }
+
+    internal void DeferHandoff()
+    {
+        HandoffPending = true;
+        _deferredHandoff = true;
+        _nextHandoffProbe = Time.time;
+        _nextHandoffReport = 0f;
+    }
+
+    internal void BeginDeferredNativeLink(BotMover mover)
+    {
+        if (!_deferredHandoff) return;
+        var position = mover._owner.GetPlayer.Position;
+        if (!Finite(position)) return;
+        InvalidateNativePosition(mover, position);
+        _deferredHandoff = false;
+    }
 
     internal static void InvalidateNativePosition(BotMover mover, Vector3 position)
     {
@@ -283,7 +305,7 @@ internal sealed class OrbitMovementRecovery
         if (!HandoffPending || result is not (EBotLinkResult.complete or EBotLinkResult.extraConnect)) return;
         var position = mover._owner.GetPlayer.Position;
         if (!TrySample(position, out _) || !BotGroundPlacement.HasSupport(mover._owner.GetPlayer)) return;
-        HandoffPending = false;
+        CancelHandoff();
     }
 
     internal Vector3 HandoffFallback(BotMover mover)
@@ -386,6 +408,7 @@ internal sealed class OrbitMovementRecovery
         // Invalidate the rescue history as native movement takes control. Never teleport here:
         // SetPlayerToNavMesh can fall back to old anchors and a 100m search even with a local input.
         Suspend();
+        _deferredHandoff = false;
         HandoffPending = mover != null;
         _nextHandoffProbe = Time.time + 0.5f;
         _nextHandoffReport = 0f;

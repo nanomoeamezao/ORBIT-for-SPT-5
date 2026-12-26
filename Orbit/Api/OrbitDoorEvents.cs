@@ -10,13 +10,17 @@ public static class OrbitDoorEvents
     public enum Operation { Unlock, Open, Close, Finalize, Repair }
 
     public static event Action<Door, Operation> Changed;
+    internal static ulong NavigationRevision { get; private set; }
+    internal static void NavigationChanged() => NavigationRevision++;
     private sealed class Generation { internal ulong Value; }
     private static readonly Orbit.Helpers.GameTable<Door, Generation> Generations = new();
 
     /// <summary>A newer external interaction supersedes deferred ORBIT finalization of this door.</summary>
     public static void NotifyExternalInteraction(Door door)
     {
-        if (door != null) Generations.GetOrCreateValue(door).Value++;
+        if (door == null) return;
+        Generations.GetOrCreateValue(door).Value++;
+        NavigationChanged();
     }
 
     internal static ulong Revision(Door door)
@@ -24,6 +28,7 @@ public static class OrbitDoorEvents
 
     internal static void Raise(Door door, Operation operation)
     {
+        NavigationChanged();
         try { Changed?.Invoke(door, operation); }
         catch { /* A companion must not interrupt movement or a door transition. */ }
     }

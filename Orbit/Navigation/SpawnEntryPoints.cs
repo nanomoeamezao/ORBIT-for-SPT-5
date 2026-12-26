@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using EFT.Game.Spawning;
 using Orbit.Helpers;
 using UnityEngine;
@@ -35,5 +36,13 @@ internal sealed class SpawnEntryPoints
             entry = infiltration;
         }
         return entry;
+    }
+
+    internal void CollectPositions(List<Vector3> positions)
+    {
+        foreach (var marker in _markers)
+            if (marker != null && marker.gameObject.activeInHierarchy && marker.SpawnPoint != null
+                && !string.IsNullOrEmpty(marker.SpawnPoint.Infiltration))
+                positions.Add(marker.Position);
     }
 }

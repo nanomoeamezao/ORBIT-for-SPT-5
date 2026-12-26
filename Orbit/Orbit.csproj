@@ -37,7 +37,7 @@
     <Reference Include="$(BepInEx)\interop\*.dll" Exclude="$(BepInEx)\interop\Newtonsoft.Json.dll" Private="false" />
   </ItemGroup>
   <Target Name="NeedsSptPath" BeforeTargets="ResolveAssemblyReferences" Condition=" '$(SPTPath)' == '' ">
-    <Error Text="Put your SPT 5.0 folder in spt-path.txt (repository root), or build with -p:SPTPath=&quot;C:\path\to\SPT&quot;" />
+    <Error Text="Put your SPT 5.0 folder in spt-path.txt (repository root), or build with -p:SPTPath=&quot;&lt;SPT installation folder&gt;&quot;" />
   </Target>
   <!-- Build a private transport against a reference pass of this plugin. The main
        assembly has no Fika type references; only these bytes ship inside it.

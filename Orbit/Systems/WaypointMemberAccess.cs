@@ -23,6 +23,7 @@ public partial class WaypointSystem
         private readonly bool _extract, _soloExtract;
         private readonly float _started;
         internal bool Done, Reachable;
+        private IEnumerator<bool?> _steps;
 
         internal MemberAccessSearch(WaypointSystem owner, Agent member, Waypoint pick, Waypoint parent)
         {
@@ -41,15 +42,34 @@ public partial class WaypointSystem
 
         public bool Step()
         {
-            if (Valid) Reachable = _owner.IsWaypointReachable(Pick, Squad, Origin, Member);
-            Done = true;
+            if (Valid)
+            {
+                _steps ??= _owner.CheckWaypointReachability(Pick, Squad, Origin, Member).GetEnumerator();
+                if (_steps.MoveNext())
+                {
+                    if (!_steps.Current.HasValue) return true;
+                    Reachable = _steps.Current.Value;
+                }
+            }
+            Close();
             return false;
+        }
+
+        internal void Close()
+        {
+            _steps?.Dispose();
+            _steps = null;
+            Done = true;
         }
     }
 
     internal void CancelMemberAccess(Agent member)
     {
-        if (_memberAccess.Remove(member, out var search)) CancelFrameSearch(search);
+        if (_memberAccess.Remove(member, out var search))
+        {
+            CancelFrameSearch(search);
+            search.Close();
+        }
     }
 
     private void PruneMemberAccess()

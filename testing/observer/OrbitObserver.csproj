@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DebugType>none</DebugType>
+    <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
+    <OrbitDll Condition="'$(OrbitDll)' == ''">$(MSBuildProjectDirectory)/../../Orbit/bin/Release/ORBIT.dll</OrbitDll>
+  </PropertyGroup>
+  <ItemGroup>
+    <Loader Include="BepInEx.Core;BepInEx.Unity.IL2CPP;Il2CppInterop.Runtime;0Harmony" />
+    <Reference Include="@(Loader)" HintPath="$(SPTPath)/BepInEx/core/%(Identity).dll" Private="false" />
+    <Reference Include="$(SPTPath)/BepInEx/interop/*.dll" Private="false" />
+    <Reference Include="$(SPTPath)/BepInEx/plugins/sptushonka/SPTushonka.Common.dll" Private="false" />
+    <Reference Include="$(OrbitDll)" Private="false" />
+  </ItemGroup>
+</Project>

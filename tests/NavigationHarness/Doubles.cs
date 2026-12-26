@@ -165,12 +165,16 @@ namespace EFT.Interactive
     public class SniperFiringZone : MonoBehaviour { }
     public enum EExfiltrationStatus { UncompleteRequirements,RegularMode,Countdown,NotPresent,Hidden,AwaitsManualActivation }
     public enum EExfiltrationType { Individual,SharedTimer,Manual }
+    public enum ERequirementState { TransferItem, SecretTransferItem }
+    public class ExfilRequirement { public ERequirementState Requirement; }
     public class ExfilSettings { public EExfiltrationType ExfiltrationType; public string Name; public float ExfiltrationTime; }
     public class ExfiltrationPoint : MonoBehaviour
     {
         public event Action<ExfiltrationPoint, EExfiltrationStatus> OnStatusChanged;
         public EExfiltrationStatus Status; public ExfilSettings Settings = new();
-        public void OnItemTransferred(string id) { }
+        public ExfilRequirement[] Requirements;
+        public readonly List<string> ItemTransfers = new();
+        public void OnItemTransferred(string id) => ItemTransfers.Add(id);
         public void SetStatusLogged(EExfiltrationStatus s,string message) {
             var previous=Status;
             Status=s;

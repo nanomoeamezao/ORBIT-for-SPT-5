@@ -80,7 +80,14 @@ namespace Orbit
         public void LogError(string s)=>Lines.Enqueue(s);
     }
 }
-namespace UnityEngine{public static class Time{public static int frameCount;public static float unscaledTime, unscaledDeltaTime, realtimeSinceStartup;}}
+namespace UnityEngine
+{
+    public static class Time { public static int frameCount; public static float unscaledTime, unscaledDeltaTime, realtimeSinceStartup; }
+    public record struct Vector2(float x, float y);
+    public record struct Vector3(float x, float y, float z);
+    public record struct Quaternion(float x, float y, float z, float w);
+    public record struct Color(float r, float g, float b, float a);
+}
 namespace BepInEx.Logging
 {
     public static class Logger{public static List<DiskLogListener> Listeners=new();}

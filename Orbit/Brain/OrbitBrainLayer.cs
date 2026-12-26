@@ -54,13 +54,11 @@ public class OrbitBrainLayer : CustomLayer
     private Collider _botCollider;
     private readonly System.Action _restoreControl;
     private readonly BaseBrain _brain;
+    private readonly int _layerPriority;
+    private AICoreLayer<BotLogicDecision> _observedLayer;
 
     // Tracks SAIN combat layer state from OnLayerChanged. Replaces BotOwner.Memory.LastEnemyTimeSeen which
     // SAIN keeps fresh long past actual combat (sticky enemy memory), trapping ORBIT off.
-    private const string SainCombatLayerName = "SAIN : Combat Layer";
-    // SAIN-OPTIONAL: without SAIN, the game's own fight layers sit at 47 and up on every brain ORBIT registers on, its request,
-    // pursuit and patrol layers at 30 and below. Priority, not name: 1.3.5 renamed several of them.
-    private const int NativeCombatPriority = 40;
     private bool _sainCombatActive;
     private float _sainCombatEndedAt = float.NegativeInfinity;
     private float _nextHandoffWarningAt;
@@ -89,7 +87,7 @@ public class OrbitBrainLayer : CustomLayer
     internal static bool LegacyUntarHunts { get; set; }
 
     /// <summary>
-    /// True while the bot's current BigBrain layer is SAIN's combat layer. Dormancy never puts such a bot to sleep: the combat layer outranks ORBIT's layer
+    /// True while the bot's current BigBrain layer is SAIN combat or squad. Dormancy never puts such a bot to sleep: the layer outranks ORBIT's layer
     /// (priority 19) even on an inactive body and drives it with no animator behind it, and while it is current ORBIT's ghost walk stops
     /// (<see cref="OnLayerChanged"/> clears <c>Agent.IsActive</c>), so a ghost taken by a combat layer can never walk to a floor it can wake on
     /// (observed: asleep at 95 s, taken by the combat layer at 122 s, 62 deferred wakes over 620 s).
@@ -102,9 +100,16 @@ public class OrbitBrainLayer : CustomLayer
 
     // SAIN-OPTIONAL. A native danger or malfunction layer only counts while the bot has an enemy.
     private static bool IsCombatLayer(BotOwner bot, string layerName, int priority)
+        => OrbitControlPolicy.IsCombatLayer(Plugin.SainLoaded, layerName, priority,
+            !Plugin.SainLoaded && bot.Memory?.GoalEnemy != null);
+
+    internal static bool SainOwnsLayer(BotOwner bot)
+        => Plugin.SainLoaded && OrbitControlPolicy.IsSainLayer(bot?.Brain?.BaseBrain?.CurLayerInfo?.Name());
+
+    private void ObserveCombat(bool active)
     {
-        return Plugin.SainLoaded ? layerName == SainCombatLayerName
-            : priority >= NativeCombatPriority && bot.Memory?.GoalEnemy != null;
+        if (_sainCombatActive && !active) _sainCombatEndedAt = Time.time;
+        _sainCombatActive = active;
     }
 
     public static void AddExcludedRoleSubstring(string sub)
@@ -231,6 +236,7 @@ public class OrbitBrainLayer : CustomLayer
 
     public OrbitBrainLayer(BotOwner botOwner, int priority) : base(botOwner, priority)
     {
+        _layerPriority = priority;
         _orbit = OrbitSingleton<OrbitManager>.Instance;
         _brain = botOwner.Brain.BaseBrain;
         _restoreControl = AttachAgent;
@@ -274,7 +280,8 @@ public class OrbitBrainLayer : CustomLayer
         // BigBrain constructs this layer inside AICoreAgent's constructor, before Brain.Agent is
         // assigned. Read the strategy directly: no selected layer yet is normal during spawn.
         // It also avoids the native agent's cached display name during a runtime re-enable.
-        var layerName = _brain.CurLayerInfo?.Name();
+        _observedLayer = _brain.CurLayerInfo;
+        var layerName = _observedLayer?.Name();
         _sainCombatActive = InCombatLayer(BotOwner); // SAIN-OPTIONAL
         _nativeDangerLayer = layerName?.IndexOf("AvoidDanger", StringComparison.OrdinalIgnoreCase) >= 0;
         if (_nativeDangerLayer) _nativeDangerGrace.Observe(Time.time);
@@ -309,7 +316,7 @@ public class OrbitBrainLayer : CustomLayer
         }
     }
 
-    private void OnLayerChanged(AICoreLayer<BotLogicDecision> layer)
+    private void OnLayerChanged(AICoreLayer<BotLogicDecision> _)
     {
         if (!_orbit.BotExclusions.IsCurrentLayer(BotOwner, _restoreControl)
             || !Orbit.Helpers.Same.Ref(_brain, BotOwner.Brain.BaseBrain))
@@ -317,15 +324,15 @@ public class OrbitBrainLayer : CustomLayer
             _brain.OnLayerChangedTo -= OnLayerChanged;
             return;
         }
-        var layerName = layer.Name();
-        bool dangerLayer = layerName.IndexOf("AvoidDanger", StringComparison.OrdinalIgnoreCase) >= 0;
+        var current = _brain.CurLayerInfo;
+        if (current == null || Orbit.Helpers.Same.Ref(current, _observedLayer)) return;
+        _observedLayer = current;
+        var layerName = current.Name();
+        bool dangerLayer = layerName?.IndexOf("AvoidDanger", StringComparison.OrdinalIgnoreCase) >= 0;
         if (dangerLayer || _nativeDangerLayer)
             _nativeDangerGrace.Observe(Time.time);
         _nativeDangerLayer = dangerLayer;
-        var sainCombatNow = IsCombatLayer(BotOwner, layerName, layer.Priority); // SAIN-OPTIONAL
-        if (_sainCombatActive && !sainCombatNow)
-            _sainCombatEndedAt = Time.time;
-        _sainCombatActive = sainCombatNow;
+        ObserveCombat(IsCombatLayer(BotOwner, layerName, current.Priority));
 
         // Keep observing combat while excluded, but never drive the detached agent or mover.
         if (Orbit.Api.OrbitBotControl.IsBotExcluded(BotOwner) || _agent == null)
@@ -337,6 +344,8 @@ public class OrbitBrainLayer : CustomLayer
         // physical operation can throw, otherwise both controllers can keep driving this bot.
         var wasActive = _agent.IsActive;
         _agent.IsActive = false;
+        var sainOwnsLayer = Plugin.SainLoaded && OrbitControlPolicy.IsSainLayer(layerName);
+        if (wasActive && sainOwnsLayer) _agent.Stuck.Recovery.DeferHandoff();
 
         try
         {
@@ -357,19 +366,20 @@ public class OrbitBrainLayer : CustomLayer
             else
             {
                 if (_agent.IsDormant)
-                    Log.Info($"{_agent} dormant body handed to BSG layer {layerName} (priority {layer.Priority})");
+                    Log.Info($"{_agent} dormant body handed to BSG layer {layerName} (priority {current.Priority})");
                 if (wasActive)
                 {
                     _agent.PatrolCare.Release();
                     // Release our path/loot pause now, before the new layer starts its action.
                     // Deferred loot cleanup must not unpause a mover subsequently owned by SAIN.
                     mover.Pause = false;
-                    mover.Stop();
-                    if (_agent.Stuck.Recovery.TryPrepareHandoff(_agent.Position, mover))
-                        Log.Debug($"{_agent} movement handoff: local navigation seeded without teleport");
-                    else
+                    if (!sainOwnsLayer)
                     {
-                        Log.Debug($"{_agent} movement handoff: no supported local navigation point, stale anchors invalidated; local recovery pending");
+                        mover.Stop();
+                        if (_agent.Stuck.Recovery.TryPrepareHandoff(_agent.Position, mover))
+                            Log.Debug($"{_agent} movement handoff: local navigation seeded without teleport");
+                        else
+                            Log.Debug($"{_agent} movement handoff: owner={layerName} no supported local navigation point, stale anchors invalidated; local recovery pending");
                     }
                 }
             }
@@ -380,14 +390,14 @@ public class OrbitBrainLayer : CustomLayer
             if (Time.time >= _nextHandoffWarningAt)
             {
                 _nextHandoffWarningAt = Time.time + 5f;
-                Log.Warning($"{_agent} layer handoff to {layerName} failed, ORBIT movement released: {e}");
+                Log.Warning($"{_agent} layer handoff to {layerName} failed, owner={_brain.CurLayerInfo?.Name() ?? "none"}, ORBIT movement released: {e}");
             }
         }
 
         if (wasActive)
             Sain.GrenadeThreatReader.OnHandoff(_agent, layerName);
 
-        Log.Debug($"{_agent} layer changed to: {layerName} priority: {layer.Priority}");
+        Log.Debug($"{_agent} layer changed to: {layerName} priority: {current.Priority}");
     }
 
     public override string GetName() => LayerName;
@@ -399,6 +409,10 @@ public class OrbitBrainLayer : CustomLayer
         if (_excluded || _agent == null || Orbit.Api.OrbitBotControl.IsBotExcluded(BotOwner)
             || !_orbit.BotExclusions.IsCurrentLayer(BotOwner, _restoreControl)
             || !Orbit.Helpers.Same.Ref(_brain, BotOwner.Brain.BaseBrain)) return false;
+        var current = _brain.CurLayerInfo;
+        var combat = current != null && IsCombatLayer(BotOwner, current.Name(), current.Priority);
+        ObserveCombat(combat && (!Plugin.SainLoaded
+            || OrbitControlPolicy.CombatBlocksPatrolPoll(combat, current.Priority, _layerPriority)));
         // A sleeper never hands its inactive body to BSG. Healing and combat cannot happen on it, and
         // when the meds gate below let PatrolAssault take a dormant bot, BSG started a first aid on a
         // body whose animator was off: Medecine.Using stayed stuck and the bot could not walk a single
@@ -442,7 +456,7 @@ public class OrbitBrainLayer : CustomLayer
         if (active != _lastIsActive || !active && Time.time - _lastIsActiveDiagAt > 5f)
         {
             // Read need flags only for the throttled diagnostic, never as control gates.
-            Log.Debug($"{_agent} IsActive={active}: sainCombatActive={_sainCombatActive}, timeSinceSainEnd={timeSinceSainCombatEnded:F1}s, IsUnderFire={underFire}, medicalUsing={medicineUsing}, medicalHands={medicalHands}, surgeryNeeded={BotOwner.Medecine?.SurgicalKit?.HaveWork}, firstAidNeeded={BotOwner.Medecine?.FirstAid?.Have2Do}");
+            Log.Debug($"{_agent} IsActive={active}: owner={current?.Name() ?? "none"}, sainCombatActive={_sainCombatActive}, timeSinceSainEnd={timeSinceSainCombatEnded:F1}s, IsUnderFire={underFire}, medicalUsing={medicineUsing}, medicalHands={medicalHands}, surgeryNeeded={BotOwner.Medecine?.SurgicalKit?.HaveWork}, firstAidNeeded={BotOwner.Medecine?.FirstAid?.Have2Do}");
             _lastIsActiveDiagAt = Time.time;
         }
         if (active != _lastIsActive)

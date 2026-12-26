@@ -10,7 +10,7 @@
         <!-- Compile references: frozen copy of the SPT 4.1 client DLLs (refs/4.1, gitignored) -->
         <SptRoot Condition=" '$(SptRoot)' == '' ">$(MSBuildProjectDirectory)\..\refs\4.1</SptRoot>
         <!-- Fika.Core built from source (github.com/project-fika/Fika-Plugin, cloned next to ORBIT) -->
-        <FikaRef Condition=" '$(FikaRef)' == '' ">C:\Dev\Fika-Plugin\Fika.Core\bin\Release\netstandard2.1\Fika.Core.dll</FikaRef>
+        <FikaRef Condition=" '$(FikaRef)' == '' ">$(MSBuildProjectDirectory)\..\..\Fika-Plugin\Fika.Core\bin\Release\netstandard2.1\Fika.Core.dll</FikaRef>
         <AssemblyName>ORBIT.Fika.Integration</AssemblyName>
         <MainAssemblyPath Condition="'$(MainAssemblyPath)' == ''">$(MSBuildProjectDirectory)/../Orbit/bin/$(Configuration)/netstandard2.1/ORBIT.dll</MainAssemblyPath>
     </PropertyGroup>

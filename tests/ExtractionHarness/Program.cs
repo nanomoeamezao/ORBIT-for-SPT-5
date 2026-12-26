@@ -14,6 +14,17 @@ using UnityEngine;
 int checks = 0;
 void Check(bool value, string message) { if (!value) throw new Exception(message); checks++; }
 
+foreach (var requirement in new ERequirementState?[] { null, ERequirementState.SecretTransferItem, ERequirementState.TransferItem })
+{
+    var scenario = new Scenario();
+    scenario.Car.Requirements = requirement.HasValue ? new[] { new ExfilRequirement { Requirement = requirement.Value } } : null;
+    var bot = scenario.Add(solo: true, status: ObjectiveStatus.Moving);
+    scenario.Tick(1);
+    Check(bot.Objective.Status == ObjectiveStatus.Extracting, "bot reaches the shared-timer exit");
+    Check(scenario.Car.ItemTransfers.Count == (requirement == ERequirementState.TransferItem ? 1 : 0),
+        $"only a payment exit notifies the item-transfer hook ({requirement})");
+}
+
 {
     var sampler = UnityEngine.AI.NavMesh.Sampler;
     var route = UnityEngine.AI.NavMesh.Route;

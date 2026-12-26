@@ -903,6 +903,8 @@ public partial class DormancySystem
         for (var i = 0; i < squad.Members.Count; i++)
         {
             var agent = squad.Members[i];
+            if (agent.IsDormant && Plugin.SainLoaded && OrbitBrainLayer.InCombatLayer(agent.Bot))
+                return new(GhostWakeCause.RealFight, $"{agent} selected {agent.Bot.Brain.BaseBrain.CurLayerInfo?.Name()} while dormant");
             if (agent.IsDormant && agent.LootHandler?.NeedsAwakeInventory == true)
                 return new(GhostWakeCause.GroupChanged, $"{agent} inventory operation needs an awake body");
             if (agent.SoloExtractRequested && (agent.SoloExtractIsEmergency || NearOwnExfil(agent)))
@@ -1059,7 +1061,11 @@ public partial class DormancySystem
         // Admission and mutation are separate passes. Recheck every awake body before
         // changing any member, including deferred hands requests from another hook.
         for (var i = 0; i < squad.Members.Count; i++)
-            if (!squad.Members[i].IsDormant && !GhostSleepReadiness.Ready(squad.Members[i].Bot)) return;
+        {
+            var member = squad.Members[i];
+            if (member.IsDormant) continue;
+            if (OrbitBrainLayer.InCombatLayer(member.Bot) || !GhostSleepReadiness.Ready(member.Bot)) return;
+        }
         var added = 0;
         var minHumanSqr = float.MaxValue;
         for (var i = 0; i < squad.Members.Count; i++)
@@ -2869,6 +2875,8 @@ public partial class DormancySystem
             var bot = group[i];
             var player = bot.GetPlayer;
             var nativeReason = _nativeGhosts.WakeReason(bot);
+            if (Plugin.SainLoaded && OrbitBrainLayer.InCombatLayer(bot))
+                return new(GhostWakeCause.RealFight, $"{bot.Profile?.Nickname} selected {bot.Brain.BaseBrain.CurLayerInfo?.Name()} while dormant");
             if (nativeReason != null) return new(GhostWakeCause.NativeFallback, nativeReason);
             if (_targetedBy.TryGetValue(player.ProfileId, out var targetingPlayer))
                 return new(GhostWakeCause.Targeted, $"{player.Profile?.Nickname} targeted by {targetingPlayer.Profile?.Nickname} [{targetingPlayer.ProfileId}]", targetingPlayer, player.ProfileId, Vector3.Distance(player.Position, targetingPlayer.Position));
@@ -2900,7 +2908,7 @@ public partial class DormancySystem
             if (Orbit.Api.OrbitBotControl.IsBotSleepBlocked(bot)) return;
             if (_vanillaDormant.Contains(bot)) continue;
             if (joining && bot.BotState is EBotState.PreActive or EBotState.NonActive) continue;
-            if (!GhostSleepReadiness.Ready(bot)) return;
+            if (OrbitBrainLayer.InCombatLayer(bot) || !GhostSleepReadiness.Ready(bot)) return;
         }
         var added = 0;
         for (var i = 0; i < group.Count; i++)

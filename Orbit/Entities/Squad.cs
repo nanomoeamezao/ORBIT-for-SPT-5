@@ -143,6 +143,12 @@ public class Squad(int id, float[] taskScores, int targetMembersCount) : Entity(
     public bool FailedDispatchWasExtract;
     public Vector3 FailedDispatchPosition;
 
+    internal void ReleaseIslandPin()
+    {
+        ConsecutiveDispatchFailures = 0;
+        NextDispatchAttemptAt = 0f;
+    }
+
     /// <summary>
     /// How many consecutive times every squad member arrived at the "all members failed their objective
     /// en-route" branch. Distinct from

@@ -1,7 +1,17 @@
+using System;
+
 namespace Orbit.Brain;
 
 internal static class OrbitControlPolicy
 {
+    internal static bool IsSainLayer(string name) => name?.StartsWith("SAIN : ", StringComparison.Ordinal) == true;
+
+    internal static bool IsCombatLayer(bool sainLoaded, string name, int priority, bool hasEnemy)
+        => sainLoaded ? name is "SAIN : Combat Layer" or "SAIN : Squad Layer" : priority >= 40 && hasEnemy;
+
+    internal static bool CombatBlocksPatrolPoll(bool combat, int selectedPriority, int patrolPriority)
+        => combat && selectedPriority <= patrolPriority;
+
     // A wound / available medical item is a need, not an operation in progress.
     // A patrol keeps its route during its own treatment. Other controllers retain their medical hands.
     internal static bool CanTakeControl(bool dormant, bool sainCombat, bool underFire,

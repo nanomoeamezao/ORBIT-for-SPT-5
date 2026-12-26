@@ -100,8 +100,8 @@ Defaults are unchanged in every fix. None of them changes looting pace.
     through to the neighbour scan. Same code on 4.1.
 
 17. **Labs power-gated exits never usable.** `HasBotUnreachableRequirement` refused `WorldEvent` exits even after the
-    power came on. Now skipped once the exit's status is `RegularMode`/`Countdown`. 4.1 source not checked here (no
-    4.1 ORBIT tree on this machine); check `WaypointSystem` there for the same switch.
+    power came on. Now skipped once the exit's status is `RegularMode`/`Countdown`. The 4.1 source remains unverified.
+    Check `WaypointSystem` there for the same switch.
 
 ## Not ready
 

@@ -15,6 +15,8 @@ public class NavJob(Vector3 origin, Vector3 target)
     public NavMeshPathStatus Status = NavMeshPathStatus.PathInvalid;
     public Vector3[] Path;
     internal TravelRequest Travel;
+    internal PathStitch.Search Stitch;
+    internal Vector3[] DirectCorners;
     public bool IsReady => Path != null;
 }
 
@@ -52,20 +54,26 @@ public class NavJobExecutor(int batchSize = 5)
         while (_jobQueue.Count > 0 && counter < rampedBatchSize)
         {
             var job = _jobQueue.Dequeue();
-            var path = new NavMeshPath();
-            NavMesh.CalculatePath(job.Origin, job.Target, NavMesh.AllAreas, path);
-            job.Status = path.status;
-            var corners = path.corners;
+            counter++;
             // Long routes can come back partial from the search limit alone (Reserve D-2).
-            if (PathStitch.TryStitch(job.Origin, job.Target, job.Status, corners, out var stitched))
+            if (job.Stitch == null)
             {
-                job.Status = NavMeshPathStatus.PathComplete;
-                corners = stitched;
+                var path = new NavMeshPath();
+                NavMesh.CalculatePath(job.Origin, job.Target, NavMesh.AllAreas, path);
+                job.Status = path.status;
+                job.DirectCorners = path.corners;
+                job.Stitch = PathStitch.Begin(job.Origin, job.Target, job.Status, job.DirectCorners);
             }
+            else job.Stitch.Step();
+            if (job.Stitch?.Pending == true) { _jobQueue.Enqueue(job); continue; }
+
+            var corners = job.Stitch?.Corners ?? job.DirectCorners;
+            if (job.Stitch?.Corners != null) job.Status = NavMeshPathStatus.PathComplete;
+            job.Stitch = null;
+            job.DirectCorners = null;
             if (job.Travel != null && TravelPlanner != null && job.Status == NavMeshPathStatus.PathComplete)
                 TravelPlanner.Submit(job, corners, Time.time);
             else job.Path = corners;
-            counter++;
         }
         if (TravelPlanner != null)
         {

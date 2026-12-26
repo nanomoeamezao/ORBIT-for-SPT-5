@@ -5,6 +5,7 @@ using System.Reflection;
 using Comfort.Common;
 using EFT;
 using Orbit.Helpers;
+using UnityEngine;
 
 namespace Orbit.Sain;
 
@@ -24,6 +25,7 @@ public static class SainPersonality
     private static Type _ePersonalityType;
     private static PropertyInfo _botsProperty;
     private static PropertyInfo _instanceProperty;
+    private static PropertyInfo _managerWorldProperty;
     private static object _cachedBotManager;
     private static GameWorld _cachedBotManagerWorld;
 
@@ -32,6 +34,10 @@ public static class SainPersonality
     private static readonly CachedProperty _profileIdAccessor = new("ProfileId");
     private static readonly CachedProperty _infoAccessor = new("Info");
     private static readonly CachedProperty _personalityAccessor = new("Personality");
+    private static readonly CachedProperty _moverAccessor = new("Mover");
+    private static readonly CachedProperty _movingAccessor = new("Moving");
+    private static readonly CachedProperty _pathAccessor = new("ActivePath");
+    private static readonly CachedProperty _destinationAccessor = new("Destination");
 
     // Cache metadata only, never bot instances or personality values. Accessors remain valid across
     // raids, and separate entries support mixed component/player types without repeating discovery.
@@ -49,6 +55,44 @@ public static class SainPersonality
                 _properties.Add(type, property);
             }
             return property?.GetValue(instance);
+        }
+    }
+
+    private static object FindBotComponent(BotOwner bot)
+    {
+        if (bot == null) return null;
+        InitIfNeeded();
+        if (!_typesResolved) return null;
+        var profileId = bot.Profile?.Id;
+        if (string.IsNullOrEmpty(profileId)) return null;
+        var manager = ResolveBotManager();
+        var bots = manager == null ? null : _botsProperty.GetValue(manager);
+        if (bots is IDictionary dictionary && dictionary.Contains(profileId) && dictionary[profileId] is { } direct
+            && MatchesProfile(direct, profileId)) return direct;
+        if (_valuesAccessor.Read(bots) is not IEnumerable values) return null;
+        foreach (var component in values)
+            if (MatchesProfile(component, profileId)) return component;
+        return null;
+    }
+
+    private static bool MatchesProfile(object component, string profileId)
+        => _profileIdAccessor.Read(_playerAccessor.Read(component)) as string == profileId;
+
+    internal static bool TryGetMovementTarget(BotOwner bot, out Vector3 target)
+    {
+        target = default;
+        try
+        {
+            var mover = _moverAccessor.Read(FindBotComponent(bot));
+            if (_movingAccessor.Read(mover) is not true
+                || _destinationAccessor.Read(_pathAccessor.Read(mover)) is not Vector3 destination) return false;
+            target = destination;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"SAIN movement lookup failed: {ex.Message}");
+            return false;
         }
     }
 
@@ -83,6 +127,7 @@ public static class SainPersonality
             }
             _botsProperty = _botManagerComponentType.GetProperty("Bots", BindingFlags.Public | BindingFlags.Instance);
             _instanceProperty = _botManagerComponentType.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static);
+            _managerWorldProperty = _botManagerComponentType.GetProperty("GameWorld", BindingFlags.Public | BindingFlags.Instance);
             _typesResolved = _botsProperty != null;
             Log.Info($"SainPersonality: reflection ready={_typesResolved} (BotManagerComponent={_botManagerComponentType.FullName}, EPersonality={_ePersonalityType.FullName}, BotsProp={_botsProperty != null}, InstanceProp={_instanceProperty != null})");
         }
@@ -114,32 +159,28 @@ public static class SainPersonality
         if (_cachedBotManager != null) return _cachedBotManager;
         if (gameWorld == null) return null;
 
-        // Prefer GameWorld.GetComponent (the canonical way SAIN attaches the manager). Fall back to the
-        // static Instance property if present.
-        try
-        {
-            var component = gameWorld.GetComponent(_botManagerComponentType);
-            if (component != null)
-            {
-                _cachedBotManager = component;
-                return _cachedBotManager;
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Debug($"SainPersonality.ResolveBotManager via GameWorld.GetComponent failed: {ex.Message}");
-        }
         if (_instanceProperty != null)
         {
             try
             {
-                _cachedBotManager = _instanceProperty.GetValue(null);
-                return _cachedBotManager;
+                var instance = _instanceProperty.GetValue(null);
+                if (instance != null && (_managerWorldProperty == null
+                    || Orbit.Helpers.Same.Ref(gameWorld, _managerWorldProperty.GetValue(instance))))
+                    return _cachedBotManager = instance;
             }
             catch (Exception ex)
             {
                 Log.Debug($"SainPersonality.ResolveBotManager via Instance property failed: {ex.Message}");
             }
+        }
+        try
+        {
+            var component = gameWorld.GetComponent(_botManagerComponentType);
+            if (_botManagerComponentType.IsInstanceOfType(component)) return _cachedBotManager = component;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"SainPersonality.ResolveBotManager via GameWorld.GetComponent failed: {ex.Message}");
         }
         return null;
     }
@@ -152,38 +193,9 @@ public static class SainPersonality
     /// </summary>
     public static string GetBrainName(BotOwner bot)
     {
-        if (bot == null) return null;
-        InitIfNeeded();
-        if (!_typesResolved) return null;
-
         try
         {
-            var manager = ResolveBotManager();
-            if (manager == null) return null;
-            var bots = _botsProperty.GetValue(manager);
-            if (bots == null) return null;
-
-            var profileId = bot.Profile?.Id;
-            if (string.IsNullOrEmpty(profileId)) return null;
-
-            // Always iterate Bots.Values + match against each botComponent.Player.ProfileId — same approach
-            // as raid-review (Client/integrations/SAIN.cs). The previous fast-path via ContainsKey(profileId)
-            // could return false EVEN WHEN the bot was in the dict — likely because SAIN changed the dict
-            // keying between versions, or because the entry was added by SAIN's tick AFTER the squad lock
-            // attempt of the same frame. Either way, raid-review reading the same dict at the same frame
-            // succeeds with the iterate-Values approach. Slower (O(n) per lookup) but correct.
-            object botComponent = null;
-            var values = _valuesAccessor.Read(bots) as IEnumerable;
-            if (values == null) return null;
-            foreach (var bc in values)
-            {
-                var p = _playerAccessor.Read(bc);
-                var pid = _profileIdAccessor.Read(p) as string;
-                if (pid == profileId) { botComponent = bc; break; }
-            }
-            if (botComponent == null) return null;
-
-            var info = _infoAccessor.Read(botComponent);
+            var info = _infoAccessor.Read(FindBotComponent(bot));
             if (info == null) return null;
             var personality = _personalityAccessor.Read(info);
             if (personality == null) return null;

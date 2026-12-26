@@ -4,17 +4,30 @@
 
 <h1 align="center">ORBIT for SPT 5</h1>
 
+**Solo test build 1.0.1-test.1 by OpenAI Codex.** Read [SPT 5 changes, installation and rollback](SPT5-TEST.md) before upgrading. Keep results from this branch separate from upstream bug reports.
+
+The [fork writeup](ORBIT-FORK.md) links the automatic navigation scanner, walker, controlled bot trials and comparison tools. See the [test report](TEST-RESULTS.md) for verified results, failures and remaining gaps. The [navigation results](NAVIGATION-RESULTS.md#seven-reported-extraction-gaps) list the seven unresolved exit areas.
+
 ORBIT gives the bots something to do. PMCs go after quests, loot, rush spawns and bosses, camp extracts, hunt airdrops and leave when they've got what they came for. Scavs roam and loot. Ghost Mode puts bots that are far away from you into a much cheaper simulation, so the raid carries on around you without eating your fps.
 
-This is [Chazut's ORBIT](https://github.com/Chazut/ORBIT) moved over to SPT 5.0. I look after this version, Chazut looks after the 4.1 one. If you find a bug on 5.0, please report it [here](https://github.com/MrFums/ORBIT-for-SPT-5/issues) and not to Chazut.
+This fork builds on [MrFums' SPT 5 port](https://github.com/MrFums/ORBIT-for-SPT-5) of [Chazut's ORBIT](https://github.com/Chazut/ORBIT). See the [upstream changelog](CHANGELOG.md) for the original port.
 
-ORBIT for SPT 5, 1.0.0. What changed since the SPT 4.1 version is in the [changelog](CHANGELOG.md).
+## Build
+
+Use PowerShell 7, the .NET 10 SDK and SPT 5.0.0 with EFT 48982. Start the game once to generate the interop assemblies. Install BigBrain 2.0.0 and set `SPT_ROOT` in the current shell to the SPT installation folder. From this checkout run
+
+```powershell
+.\scripts\Package.ps1 -SPTPath $env:SPT_ROOT
+dotnet run --project tests/Spt5Regression -c Release
+```
+
+The script writes a paired client and server ZIP plus its SHA-256 checksum under `dist/`. It disables automatic deployment. See the [navigation test guide](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/main/testing/README.md) to build the separate scanner and observer.
 
 ## Installing
 
-You need the official [BigBrain](https://sp-mod.com/mod/902/bigbrain) 2.0.0 and [Pathing Fixes](https://github.com/MrFums/PathingFixes-SPT5). Extract all three zips into your SPT folder and start a raid.
+You need the official [BigBrain](https://sp-mod.com/mod/902/bigbrain) 2.0.0 and [Pathing Fixes](https://github.com/nanomoeamezao/PathingFixes-SPT5). Extract all three zips into your SPT folder and start a raid.
 
-SAIN is optional. Without it, bots fight with the game's own AI. If you do use it, turn SAIN's extraction off so the two don't fight over who leaves.
+SAIN is optional. Without it, bots fight with the game's own AI. If you do use it, use the [tested SAIN fork](https://github.com/nanomoeamezao/SAIN/tree/spt5-48982) and turn off SAIN extraction so ORBIT handles departures.
 
 With Fika, everyone needs the same ORBIT version, and so does the headless. It's built in, so there's no separate addon. If you still have an old `Orbit.Fika.dll`, delete it. A co-op raid with two or more players hasn't been tested yet.
 

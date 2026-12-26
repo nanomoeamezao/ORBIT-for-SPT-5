@@ -4,7 +4,11 @@ using UnityEngine;
 
 namespace UnityEngine
 {
-    public record struct Vector3(float x) { public static Vector3 zero => default; }
+    public record struct Vector2(float x, float y);
+    public record struct Vector3(float x, float y = 0, float z = 0) { public static Vector3 zero => default; }
+    public record struct Quaternion(float x, float y, float z, float w);
+    public record struct Color(float r, float g, float b, float a);
+    public static class Time { public static float time; }
     public static class Object
     {
         public static TriggerWithId[] Scene = [];
@@ -23,23 +27,27 @@ namespace EFT.Interactive
     }
     public record Item(string TemplateId, bool QuestItem);
     public record LootItem(Item Item);
+    public class LootableContainer;
 }
-namespace EFT.Quests { public enum EQuestStatus { Started, AvailableForFinish, Success } }
-public class QuestDataClass
+namespace EFT.Quests
 {
-    public string Id;
-    public EFT.Quests.EQuestStatus Status;
-    public HashSet<string> CompletedConditions = [];
+    public enum EQuestStatus { Started, AvailableForFinish, Success }
+    public class QuestStatusData
+    {
+        public string Id;
+        public EQuestStatus Status;
+        public HashSet<string> CompletedConditions = [];
+    }
 }
 namespace EFT
 {
     public enum EPlayerSide { Usec, Savage }
-    public class Profile { public EPlayerSide Side; public List<QuestDataClass> QuestsData = []; }
+    public class Profile { public EPlayerSide Side; public List<Quests.QuestStatusData> QuestsData = []; }
     public class Player { public bool IsAI; public Profile Profile = new(); }
     public class GameWorld { public List<Player> AllAlivePlayersList = []; public List<object> LootList = []; }
 }
 namespace Comfort.Common { public static class Singleton<T> { public static T Instance; } }
-namespace SPT.Common.Http
+namespace SPTushonka.Common.Http
 {
     public static class RequestHandler
     {
@@ -49,7 +57,11 @@ namespace SPT.Common.Http
 }
 namespace Orbit
 {
-    internal static class Log { internal static void Warning(string warning) => Console.WriteLine(warning); }
+    internal static class Log
+    {
+        internal static void Warning(string warning) => Console.WriteLine(warning);
+        internal static void Info(string info) => Console.WriteLine(info);
+    }
 }
 namespace Orbit.Entities { public class Squad { public Vector3 SpawnPosition = new(1); } }
 namespace Orbit.Helpers
@@ -58,7 +70,11 @@ namespace Orbit.Helpers
     internal static class TransitionPerformance { internal static IDisposable Measure(TransitionPhase phase) => null; }
     internal static class ServerConfig { internal static Orbit.Quests.QuestSelectionSettings MainObjectives = new(); }
 }
-namespace Orbit.Navigation { public record Waypoint(int Id, string Name, object Target, Vector3 Position); }
+namespace Orbit.Navigation
+{
+    public enum WaypointCategory { Quest }
+    public record Waypoint(int Id, string Name, object Target, Vector3 Position) { public WaypointCategory Category => WaypointCategory.Quest; }
+}
 namespace Orbit.Systems
 {
     internal class TestGatherer
@@ -73,6 +89,10 @@ namespace Orbit.Systems
             return new(_known.Count, t.name, t, new(1));
         }
         public Waypoint CollectQuestItem(LootItem item) => new(200, "source", item, new(2));
+        public Waypoint CollectLateContainer(LootableContainer container) => throw new NotSupportedException();
+        public Waypoint CollectLateLooseItem(LootItem item) => throw new NotSupportedException();
+        public int OffMeshCount => 0;
+        public void RetryOffMesh(int budget, List<Waypoint> found) => throw new NotSupportedException();
     }
     internal class QuestScavAttraction { public void Register(TriggerWithId t) {} }
     public partial class WaypointSystem

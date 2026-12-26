@@ -11,7 +11,6 @@
         <!-- Compile references: frozen copy of the SPT 4.1 client DLLs (refs/4.1, gitignored) -->
         <SptRoot Condition=" '$(SptRoot)' == '' ">$(MSBuildProjectDirectory)\..\refs\4.1</SptRoot>
         <!-- Deployment target: the live SPT 4.1 install -->
-        <DeployRoot Condition=" '$(DeployRoot)' == '' ">C:\Games\SPT-4.1</DeployRoot>
         <AssemblyName>ORBIT</AssemblyName>
     </PropertyGroup>
 
@@ -103,7 +102,7 @@
       <Compile Include="..\Shared\*.cs" Link="Zones\%(Filename)%(Extension)" />
     </ItemGroup>
 
-    <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(DeployOnBuild)' != 'false' and '$(BuildingFikaReference)' != 'true'">
+    <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(DeployRoot)' != '' and '$(DeployOnBuild)' != 'false' and '$(BuildingFikaReference)' != 'true'">
       <MakeDir Directories="$(DeployRoot)\BepInEx\plugins\$(TargetName)" />
       <Exec Command="copy /Y &quot;$(TargetPath)&quot; &quot;$(DeployRoot)\BepInEx\plugins\$(TargetName)\$(TargetFileName)&quot;&#xA;copy /Y &quot;$(TargetDir)$(TargetName).pdb&quot; &quot;$(DeployRoot)\BepInEx\plugins\$(TargetName)\$(TargetName).pdb&quot;" />
     </Target>

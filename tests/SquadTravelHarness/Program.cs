@@ -85,11 +85,16 @@ group = Group(); follower = group[1]; follower.Movement.Path = [new(0, 0, 0), ne
 Check(Near(Prepare(follower), Vector3.forward) && !SquadTravel.TryLook(follower, out _), "tight corner converges on the native route");
 
 group = Group(); follower = group[1]; Prepare(follower);
+follower.Player.Velocity = Vector3.forward;
 Time.time = follower.Movement.SquadTravel.NextScan + .01f; Prepare(follower); SquadTravel.TryLook(follower, out _);
 Time.time += 1.5f; Prepare(follower); LookSystem.Update([follower]);
 Check(follower.Bot.Steering.Direction.x < -.8f, "production look system faces the left watch sector");
 Check(follower.Look.Target == null, "watching never claims a task's look override");
 int calls = follower.Bot.Steering.Calls;
+follower.Player.Velocity = Vector3.up;
+LookSystem.Update([follower]);
+Check(follower.Bot.Steering.Calls == calls, "vertical movement alone does not turn a stationary bot");
+follower.Player.Velocity = Vector3.forward;
 follower.IsActive = false; LookSystem.Update([follower]);
 Check(follower.Bot.Steering.Calls == calls, "inactive bot receives no steering commands");
 follower.IsActive = true; follower.Look.Target = new(8, 2, 8); LookSystem.Update([follower]);
@@ -145,7 +150,8 @@ var seenLeft = new bool[group.Length]; var seenRight = new bool[group.Length]; v
 for (int tick = 0; tick < 6000; tick++)
 {
     Time.time = tick * .02f; Time.frameCount++;
-    int before = NavMesh.Samples;
+    int probesBefore = NavMesh.LaneProbes;
+    int samplesBefore = NavMesh.Samples;
     foreach (var a in group)
     {
         var move = SquadTravel.Steer(a, Vector3.forward, false, false);
@@ -154,7 +160,8 @@ for (int tick = 0; tick < 6000; tick++)
         int slot = a.Movement.SquadTravel.Slot;
         seenLeft[slot] |= look.x < -.7f; seenRight[slot] |= look.x > .7f; seenRear[slot] |= look.z < -.7f;
     }
-    Check(NavMesh.Samples - before <= 4, "at most two agents probe up to two widths per frame");
+    Check(NavMesh.LaneProbes - probesBefore <= 4, "at most two agents probe up to two widths per frame");
+    Check(NavMesh.Samples - samplesBefore <= 4 * (2 + 40), "lane probes bound the number of navmesh samples");
 }
 for (int i = 1; i < group.Length; i++)
     Check(seenLeft[i] && seenRight[i] && seenRear[i], "each follower eventually checks both flanks and rear");

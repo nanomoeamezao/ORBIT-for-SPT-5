@@ -849,7 +849,13 @@ public class GotoObjectiveAction(AgentData dataset, MovementSystem movementSyste
         {
             // The string overload resolves the player without an IDissonancePlayer reference.
             Orbit.Api.OrbitExtractionEvents.Raise(exfil);
-            exfil.OnItemTransferred(agent.Bot.GetPlayer.PlayerId); // 4.1: profile id
+            if (exfil.Requirements is { } requirements)
+                foreach (var requirement in requirements)
+                    if (requirement?.Requirement == ERequirementState.TransferItem)
+                    {
+                        exfil.OnItemTransferred(agent.Bot.GetPlayer.PlayerId); // 4.1: profile id
+                        break;
+                    }
 
             if (exfil.Status == EExfiltrationStatus.UncompleteRequirements)
                 exfil.SetStatusLogged(EExfiltrationStatus.Countdown, "Orbit-Proceed-VEx");

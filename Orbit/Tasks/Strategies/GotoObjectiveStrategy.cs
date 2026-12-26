@@ -1760,11 +1760,16 @@ public class GotoObjectiveStrategy(SquadData squadData, WaypointSystem waypointS
     {
         if (waypointSystem.DispatchPending(squad)) completedCurrent |= squad.PendingDispatchCompletedCurrent;
         using var timing = PerformanceJournal.Measure(TransitionPhase.StrategySelection, "strategy-operation", "AssignNewObjective", squad.Id);
+        if (squad.ConsecutiveDispatchFailures > 0
+            && (squad.Leader.Bot.Position - squad.FailedDispatchPosition).sqrMagnitude >= 9f)
+        {
+            squad.ReleaseIslandPin();
+            waypointSystem.RefreshDispatchOrigin(squad);
+        }
         // A null result must not rescan every cell on every strategy tick. Real movement or a new
         // extraction request can bypass the short backoff; an unchanged failure cannot.
         if (Time.time < squad.NextDispatchAttemptAt
-            && squad.ExtractRequested == squad.FailedDispatchWasExtract
-            && (squad.Leader.Bot.Position - squad.FailedDispatchPosition).sqrMagnitude < 9f) return;
+            && squad.ExtractRequested == squad.FailedDispatchWasExtract) return;
         var objective = squad.Objective;
 
         // Synthetic POIs get a short-term visit cooldown so the squad doesn't ping-pong on the same
@@ -1864,9 +1869,8 @@ public class GotoObjectiveStrategy(SquadData squadData, WaypointSystem waypointS
 
         // Successful dispatch — reset the islanded counter so we don't pin a squad to its cell forever after
         // one good streak of failures.
-        squad.ConsecutiveDispatchFailures = 0;
+        squad.ReleaseIslandPin();
         squad.PendingDispatchCompletedCurrent = false;
-        squad.NextDispatchAttemptAt = 0f;
 
         objective.LocationPrevious = objective.Location;
         objective.Location = newLocation;

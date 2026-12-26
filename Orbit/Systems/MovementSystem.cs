@@ -70,6 +70,7 @@ public partial class MovementSystem
         {
             var agent = liveAgents[i];
             if (agent.IsDormant) agent.GrenadeInterruptions = null;
+            agent.Movement.AwakeMotion.ObserveSainMovement(agent);
             agent.Movement.SquadTravel.PreparedFrame = -1;
             using var timing = MeasureMovement(TransitionPhase.MovementAgent,
                 !agent.IsActive ? "inactive" : agent.IsDormant ? "ghost" : "awake", agent);

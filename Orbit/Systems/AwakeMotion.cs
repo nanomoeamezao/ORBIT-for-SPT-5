@@ -10,6 +10,53 @@ internal sealed class AwakeMotion
     internal readonly JumpDiagnostics Jump = new();
     private float _nextRecoveryReport;
     private int _recoverySuppressed;
+    private float _sainStillSince = -1f, _nextSainMovementSample;
+    private Vector3 _sainPosition, _sainDestination;
+
+    internal void ObserveSainMovement(Agent agent)
+    {
+        if (agent.IsActive || agent.IsDormant || !Plugin.SainLoaded)
+        {
+            _sainStillSince = -1f;
+            _nextSainMovementSample = 0f;
+            return;
+        }
+        if (Time.time < _nextSainMovementSample) return;
+        _nextSainMovementSample = Time.time + .5f;
+        if (!Orbit.Brain.OrbitBrainLayer.SainOwnsLayer(agent.Bot))
+        {
+            _sainStillSince = -1f;
+            return;
+        }
+        var managed = Orbit.Sain.SainPersonality.TryGetMovementTarget(agent.Bot, out var destination);
+        var moving = managed;
+        if (!managed && agent.Bot.Mover is { IsMoving: true } mover)
+        {
+            var stockTarget = mover.TargetPoint;
+            if (stockTarget.HasValue)
+            {
+                destination = stockTarget.Value;
+                moving = true;
+            }
+        }
+        if (!moving)
+        {
+            _sainStillSince = -1f;
+            return;
+        }
+        var position = agent.Position;
+        if (_sainStillSince < 0f || (position - _sainPosition).sqrMagnitude >= 1f
+            || (destination - _sainDestination).sqrMagnitude >= 1f)
+        {
+            _sainStillSince = Time.time;
+            _sainPosition = position;
+            _sainDestination = destination;
+        }
+        if (Time.time - _sainStillSince < 10f) return;
+        _sainStillSince = Time.time;
+        var layer = agent.Bot.Brain.BaseBrain.CurLayerInfo;
+        Log.Debug($"SAIN MOVEMENT STALL: {agent} owner={layer?.Name()} priority={layer?.Priority} pos={position} target={destination} managed={managed}");
+    }
 
     internal void TraceRecovery(Agent agent, string action, float seconds, float distance, float expected)
     {

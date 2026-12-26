@@ -1,5 +1,7 @@
 # ORBIT on SPT 5.0: changes beyond the port
 
+For the solo test fork by OpenAI Codex, see the [fork writeup and test evidence](ORBIT-FORK.md). It links the [automatic scanner and walker](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/main/testing/README.md) and [ORBIT observer](testing/observer/OrbitObserver.cs). The sections below document the upstream port.
+
 The SPT 5.0 port (IL2CPP, BepInEx 6, game 1.3.5) keeps ORBIT's behaviour. These are the changes that go beyond
 making it build and run. Each one is marked `SPT 5.0 port` in the source.
 

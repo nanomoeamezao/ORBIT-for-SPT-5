@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -25,46 +26,117 @@ internal static class PathStitch
 
     private static NavMeshPath _scratch;
 
-    /// <summary>
-    /// <paramref name="status"/>/<paramref name="corners"/> are the forward result. Returns true with
-    /// a complete stitched route only when the forward path was partial and every leg is complete.
-    /// </summary>
-    internal static bool TryStitch(Vector3 origin, Vector3 target, NavMeshPathStatus status, Vector3[] corners,
-        out Vector3[] stitched)
+    internal static Search Begin(Vector3 origin, Vector3 target, NavMeshPathStatus status, Vector3[] corners)
     {
-        stitched = null;
-        if (status != NavMeshPathStatus.PathPartial || corners == null || corners.Length == 0) return false;
-        if (Near(corners[corners.Length - 1], target)) return false;
+        if (status != NavMeshPathStatus.PathPartial || corners is not { Length: > 0 } || Near(corners[^1], target))
+            return null;
         Attempts++;
-        _scratch ??= new NavMeshPath();
+        return new Search(origin, target, corners[^1]);
+    }
 
-        if (!Query(target, origin, out var back) || back.Length < 2) return false;
-        if (!Near(back[0], target) || !Near(back[back.Length - 1], origin)) return false;
+    internal sealed class Search(Vector3 origin, Vector3 target, Vector3 partialEnd)
+    {
+        private readonly ulong _revision = Api.OrbitDoorEvents.NavigationRevision;
+        private bool _forward, _verify;
+        private Vector3 _relay = partialEnd;
+        private readonly List<int> _relays = new(MaxLegs);
+        private readonly List<Vector3> _path = new();
+        private Vector3[] _route;
+        private float[] _along;
+        private int _legs = 2, _nextLeg;
 
-        // Origin-to-target order with cumulative lengths.
-        var n = back.Length;
-        var route = new Vector3[n];
-        for (int i = 0; i < n; i++) route[i] = back[n - 1 - i];
-        if (n < 3) return false; // no interior corner to step on
-        var along = new float[n];
-        for (int i = 1; i < n; i++) along[i] = along[i - 1] + Vector3.Distance(route[i - 1], route[i]);
-        var total = along[n - 1];
-        if (total <= 0f) return false;
+        internal bool Pending { get; private set; } = true;
+        internal Vector3[] Corners { get; private set; }
 
-        var relays = new List<int>(MaxLegs);
-        for (int legs = 2; legs <= MaxLegs; legs++)
+        internal void Step()
         {
-            PickRelays(along, legs, relays);
-            if (relays.Count == 0) continue;
-            if (TryLegs(origin, target, route, relays, out stitched))
+            if (!Pending) return;
+            if (_revision != Api.OrbitDoorEvents.NavigationRevision)
             {
-                Stitched++;
-                if (Stitched <= 30)
-                    Log.Info($"Path stitched: {origin} -> {target} in {relays.Count + 1} legs ({stitched.Length} corners); {Stitched}/{Attempts} partial paths recovered");
-                return true;
+                Pending = false;
+                return;
+            }
+            if (_forward)
+            {
+                ContinueForward();
+                return;
+            }
+            if (_route == null)
+            {
+                if (!Query(target, origin, out var back) || back.Length < 3
+                    || !Near(back[0], target) || !Near(back[^1], origin))
+                {
+                    _forward = _verify = true;
+                    Pending = !Near(origin, _relay);
+                    return;
+                }
+                _route = (Vector3[])back.Clone();
+                Array.Reverse(_route);
+                _along = new float[_route.Length];
+                for (int i = 1; i < _route.Length; i++)
+                    _along[i] = _along[i - 1] + Vector3.Distance(_route[i - 1], _route[i]);
+                Pending = _along[^1] > 0f;
+                PickRelays(_along, _legs, _relays);
+                return;
+            }
+
+            var from = _nextLeg == 0 ? origin : _path[^1];
+            var last = _nextLeg == _relays.Count;
+            var to = last ? target : _route[_relays[_nextLeg]];
+            if (!Query(from, to, out var part) || part.Length == 0 || !Near(part[0], from)
+                || !Near(part[^1], to)
+                || (_nextLeg > 0 && !Joins(part[0], from)))
+            {
+                _legs++;
+                _nextLeg = 0;
+                _path.Clear();
+                Pending = _legs <= MaxLegs;
+                if (Pending) PickRelays(_along, _legs, _relays);
+                return;
+            }
+
+            for (int i = _path.Count == 0 ? 0 : 1; i < part.Length; i++) _path.Add(part[i]);
+            _nextLeg++;
+            if (!last) return;
+            Finish();
+        }
+
+        private static bool Joins(Vector3 a, Vector3 b) => (a - b).sqrMagnitude <= .000001f;
+
+        private void ContinueForward()
+        {
+            var from = _path.Count == 0 ? origin : _path[^1];
+            var to = _verify ? _relay : target;
+            Pending = false;
+            _scratch ??= new NavMeshPath();
+            if (!NavMesh.CalculatePath(from, to, NavMesh.AllAreas, _scratch)) return;
+            Vector3[] part = _scratch.corners;
+            if (part is not { Length: > 1 } || !Joins(part[0], from) || Near(from, part[^1])) return;
+            if (!_verify && _scratch.status == NavMeshPathStatus.PathPartial && _nextLeg < MaxLegs - 1
+                && !Near(part[^1], target) && (part[^1] - target).sqrMagnitude < (from - target).sqrMagnitude)
+            {
+                _relay = part[^1];
+                _verify = Pending = true;
+                return;
+            }
+            if (_scratch.status != NavMeshPathStatus.PathComplete || !Joins(part[^1], to)) return;
+            for (int i = _path.Count == 0 ? 0 : 1; i < part.Length; i++) _path.Add(part[i]);
+            _nextLeg++;
+            if (!_verify) Finish();
+            else
+            {
+                _verify = false;
+                Pending = true;
             }
         }
-        return false;
+
+        private void Finish()
+        {
+            Corners = _path.ToArray();
+            Pending = false;
+            if (++Stitched <= 30)
+                Log.Info($"Path stitched: {origin} -> {target} in {_nextLeg} legs ({Corners.Length} corners); {Stitched}/{Attempts} partial paths recovered");
+        }
     }
 
     /// <summary>Interior corner indexes nearest to each 1/legs share of the route length, strictly increasing.</summary>
@@ -90,26 +162,10 @@ internal static class PathStitch
         }
     }
 
-    private static bool TryLegs(Vector3 origin, Vector3 target, Vector3[] route, List<int> relays, out Vector3[] stitched)
-    {
-        stitched = null;
-        var all = new List<Vector3>();
-        var from = origin;
-        for (int leg = 0; leg <= relays.Count; leg++)
-        {
-            var to = leg < relays.Count ? route[relays[leg]] : target;
-            if (!Query(from, to, out var part) || part.Length == 0) return false;
-            if (!Near(part[part.Length - 1], to)) return false;
-            for (int i = all.Count == 0 ? 0 : 1; i < part.Length; i++) all.Add(part[i]);
-            from = to;
-        }
-        stitched = all.ToArray();
-        return true;
-    }
-
     private static bool Query(Vector3 from, Vector3 to, out Vector3[] corners)
     {
         corners = null;
+        _scratch ??= new NavMeshPath();
         if (!NavMesh.CalculatePath(from, to, NavMesh.AllAreas, _scratch)) return false;
         if (_scratch.status != NavMeshPathStatus.PathComplete) return false;
         corners = _scratch.corners;

@@ -194,7 +194,13 @@ public partial class WaypointSystem
             for (var i = 0; i < Math.Min(8, candidates.Count); i++)
             {
                 var point = candidates[i];
-                if (!IsWaypointReachable(point, squad)) { yield return false; continue; }
+                var reachable = false;
+                foreach (var step in CheckWaypointReachability(point, squad))
+                {
+                    if (step.HasValue) reachable = step.Value;
+                    else yield return false;
+                }
+                if (!reachable) { yield return false; continue; }
                 var anchorFloor = FloorCatalog.For(_mapId)?.Resolve(point.Position.x, point.Position.y, point.Position.z);
                 result.Add(new ZoneAnchor(point.Position, anchorFloor, zone.WorldPosition, zone.Radius * ServerConfig.Zones.ZoneRadiusScale));
                 found = true;

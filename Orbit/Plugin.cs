@@ -44,8 +44,8 @@ public class Plugin : BasePlugin
 {
     public const string PluginGuid = "com.chazut.orbit";
     public const string PluginName = "ORBIT";
-    public const string OrbitVersion = "1.0.0";
-    public const string ReleaseVersion = "1.0.0";
+    public const string OrbitVersion = "1.0.1";
+    public const string ReleaseVersion = "1.0.1-test.1";
 
     private const string SainGuid = "me.sol.sain"; // SAIN-OPTIONAL
     internal static bool CometLoaded { get; private set; }

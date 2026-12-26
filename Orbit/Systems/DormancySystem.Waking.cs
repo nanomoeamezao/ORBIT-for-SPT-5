@@ -104,6 +104,7 @@ public partial class DormancySystem
     private string BotWakeUrgency(BotOwner bot)
     {
         if (bot == null || bot.IsDead || bot.GetPlayer?.HealthController is not { IsAlive: true }) return "invalid-member";
+        if (Plugin.SainLoaded && Orbit.Brain.OrbitBrainLayer.InCombatLayer(bot)) return "active-combat-layer";
         if (bot.Memory?.GoalEnemy != null || bot.Memory?.IsUnderFire == true) return "active-combat";
         if (_targetedBy.ContainsKey(bot.ProfileId)) return "targeted";
         if (_nativeGhosts.InFight(bot)) return "native-combat";

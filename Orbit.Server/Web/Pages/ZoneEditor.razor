@@ -362,11 +362,8 @@
             </div>
             <div style="min-width:320px; flex:1">
                 <MudText Typo="Typo.subtitle2" Class="mb-1">Import</MudText>
-                <MudFileUpload T="IBrowserFile" FilesChanged="ImportPackFile" Accept=".json" MaximumFileCount="1">
-                    <ActivatorContent>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.UploadFile">Choose a pack file (.json)</MudButton>
-                    </ActivatorContent>
-                </MudFileUpload>
+                <MudButton HtmlTag="label" for="orbit-zone-import" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.UploadFile">Choose a pack file (.json)</MudButton>
+                <InputFile id="orbit-zone-import" OnChange="@(e => ImportPackFile(e.File))" accept=".json" style="display:none" />
                 @if (_importSummary != null)
                 {
                     <MudText Typo="Typo.body2" Class="mt-2" Style="opacity:.7">@_importSummary</MudText>

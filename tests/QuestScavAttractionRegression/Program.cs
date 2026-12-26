@@ -65,7 +65,7 @@ Check(system.PatrolWeight(oldPoint) > 1, "another human still needs Old Gas");
 friend.HealthController.IsAlive = false;
 system.Refresh(world);
 Check(system.PatrolWeight(oldPoint) == 1 && system.PatrolWeight(newPoint) > 1, "refresh cached weights per objective");
-quest.CompletedConditions.Add(newGas.id);
+quest.CompletedConditions.Add(newGas);
 system.Refresh(world);
 Check(!system.AppliesTo(scav), "all kills completed even while a handover remains");
 

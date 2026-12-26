@@ -41,7 +41,15 @@ public partial class WaypointSystem
         private int _questPointRevision;
         private bool _checkQuests;
         private IEnumerator<bool> _steps;
-        internal void Close() { _steps?.Dispose(); _steps = null; }
+        private IEnumerator<bool?> _reachability;
+
+        internal void Close()
+        {
+            _steps?.Dispose();
+            _steps = null;
+            _reachability?.Dispose();
+            _reachability = null;
+        }
 
         internal MainGeneration(WaypointSystem owner, Squad squad) { _owner = owner; _squad = squad; }
 
@@ -68,13 +76,22 @@ public partial class WaypointSystem
                 var queries = 0;
                 while (_cursor < _pool.Count && queries < 2 && timer.Elapsed.TotalMilliseconds < 2)
                 {
-                    var point = _pool[_cursor++];
+                    var point = _pool[_cursor];
                     if (!_positions.TryGetValue(point.Position, out var reachable))
                     {
-                        reachable = _owner.IsReachableFromPosition(_squad.SpawnPosition, point.Position);
+                        _reachability ??= _owner.CheckPositionReachability(_squad.SpawnPosition, point.Position).GetEnumerator();
+                        var hasStep = _reachability.MoveNext();
+                        if (hasStep && !_reachability.Current.HasValue)
+                        {
+                            queries++;
+                            continue;
+                        }
+                        reachable = hasStep && _reachability.Current == true;
+                        _reachability.Dispose();
+                        _reachability = null;
                         _positions.Add(point.Position, reachable);
-                        queries++;
                     }
+                    _cursor++;
                     if (reachable) _reachable.Add(point.Id);
                 }
                 _owner.ContinueOperationWork(this);
