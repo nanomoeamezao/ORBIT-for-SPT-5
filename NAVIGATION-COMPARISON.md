@@ -14,7 +14,7 @@ The original bundles still work on seven of the twelve direct-launch map variant
 | Reserve and Labs | Retain the existing choice pending interaction and floor checks. Gains came with lost routes. |
 | Customs and both Ground Zero variants | Allow fallback to the game's mesh. Forcing a default-agent bundle here has no evidence of working. |
 | Woods | Allow the Pathing Fixes fill when Waypoints falls back. It gained 18 clear requests without a measured loss in the matched set. |
-| Interchange | Keep the fill experimental. It registered correctly but lost repeatable routes. |
+| Interchange | Keep the current fill experimental. [Two forward searches](#interchange-search-and-movement) recovered 21 direct failures in testing. No geometry change or new bot behavior is recommended. |
 
 This comparison does not establish a single best configuration for every map. No map selection rules, door permissions or permanent geometry were changed. The earlier DLL-only setup was excluded from this comparison.
 
@@ -150,6 +150,99 @@ Both requested paths recovered the exact stock corner arrays. The walker complet
 
 Among 1,716 requests with identical samples across all three runs, 21 clear stock paths became partial with the fill and returned to complete when it was disabled. Across the wider 3,066 matched requests between the two Pathing Fixes configurations, turning off the fill gained 28 clear routes and lost 12. This is a useful diagnostic for the outdoor crossing. We kept the plugin default because disabling the fill costs routes elsewhere.
 
+## Follow-up on the five fallback variants
+
+The [surface checks](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/927b28f37b426c9264278c54211e6f869f118ba0/tools/navmesh/README.md#check-an-existing-navigation-surface) use the observed AI scene and registered surface. The [replay guide](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/927b28f37b426c9264278c54211e6f869f118ba0/testing/README.md#replaying-interchange) covers the saved evidence, cold-screen procedure and [timing tool](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/927b28f37b426c9264278c54211e6f869f118ba0/testing/raid_timing.py). The [trial procedure](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/927b28f37b426c9264278c54211e6f869f118ba0/testing/README.md#local-interchange-trials) keeps experimental inputs out of normal comparisons. OpenAI Codex added this tooling and ran the follow-up using [Raid Tools and Raid Observer](https://github.com/nanomoeamezao/SPT-Raid-Tools/tree/19f82e27b7b8c1290e8eff9e87b439da7b8ffc4e).
+
+### Which Waypoints bundles fit EFT 48982?
+
+OpenAI Codex checked each original Waypoints 1.9.0 bundle against the surface observed in the survey and the serialized asset referenced by that map's AI scene. All five variants failed the geometry checks. All those bundles use agent 0, and their source build could not be established. Changing the ID would leave incompatible bounds, vertical geometry and portal edges.
+
+| Variant | Stock tiles | Waypoints tiles | Decision |
+|---|---:|---:|---|
+| Customs | 989 | 3,396 | Keep game navigation. Radius, height, climb, slope and cell size match, but tile coverage and boundaries differ. |
+| Ground Zero | 1,080 | 3,305 | Keep game navigation. Level 508 has a 0.07 m cell size versus about 0.110 m in the bundle. |
+| Ground Zero high | 1,080 | 3,305 | Keep game navigation. Level 512 references a different asset from level 508, with the same cell-size mismatch. |
+| Woods | 6,552 global and 38 depot | 6,277 | Keep the current global fill and the separate depot. The two stock surfaces share an agent. The recorded replacement retained the depot. |
+| Interchange | 2,408 | 3,350 | Keep the current fill. Stock and Waypoints differ in climb (0.33 vs 0.38 m), radius (0.31 vs 0.33 m), height (1.78 vs 1.70 m) and cell size (0.07 vs 0.11 m). |
+
+These are serialized tile counts, including empty records. They do not measure walkable area. The seven working variants keep their existing loader and bundles. No Waypoints conversion passed offline screening.
+
+### Interchange search and movement
+
+The three-way replay recovered all 21 original regressions as distinct requests. They involve one catalogue anchor and collapse to 12 directed endpoint pairs at 0.1 m precision. There are 18 spawn queries, two quest-trigger queries and one door approach. The two stock comparisons found 10 and eight gains. The union of these and the 12 lost when disabling the fill contains 12 distinct requests to protect.
+
+The current fill preserves the stock set of 2,408 horizontal tile coordinates. Of 895 changed groups, 741 populate previously empty tiles. The anchor tile is unchanged. Ten paths stopped at an adjacent tile edge. Two groups near the anchor changed from 77 to 90 polygons and 119 to 125 polygons. They account for 12 stops. The other nine stops fell in three unchanged groups. Endpoints were 4.8–23.8 m short. The partial paths contained 15–51 corners, below the scanner limit of 160.
+
+All 21 direct paths still returned partial. Fourteen reverse searches completed. For each of the 21, the focused scanner found an intermediate point and completed **two forward searches** for the active agent on the unchanged fill. It used corners from a reverse or partial path only to choose points. Both legs passed obstruction and hazard checks, and their join coordinates matched exactly. The evidence supports a limitation of long path searches. It does not identify a particular Unity node budget or a broken tile.
+
+This distinction matters for repairs. Restoring those tiles could remove useful routes while leaving the search behavior intact. We kept the original fill and tested serialization controls separately. The diagnostic uses the same principle as [ORBIT's PathStitch](https://github.com/nanomoeamezao/ORBIT-for-SPT-5/blob/5c3d6330b7d57f33917548c0e36ac6cb8a371afe/Orbit/Navigation/PathStitch.cs). Its selection of intermediate points differs. The diagnostic does not establish that a bot will choose the same route.
+
+### Matched cold controls
+
+The new full surveys used the same two requested walks and a fresh client per configuration. They reproduced all 21 original stock-complete, fill-partial, disabled-complete results among 1,753 identical three-way samples. All 32 nearby controls stayed complete. The original fill and disabled control shared the same plugin hashes and differed only in the fill setting. An intentional disabled run was validated separately.
+
+| Comparison | Shared requests | Clear gains | Clear losses | Identical samples | Gains and losses on identical samples |
+|---|---:|---:|---:|---:|---|
+| Stock to current fill | 3,126 | 10 | 30 | 1,875 | 0 gained, 24 lost |
+| Current fill to disabled | 3,120 | 29 | 10 | 1,888 | 24 gained, 0 lost |
+| Stock to disabled | 6,224 | 0 | 0 | 4,103 | 0 gained, 0 lost |
+| Stock to stock clone, isolated trial | 6,308 | 0 | 0 | 4,126 | 0 gained, 0 lost |
+| Current fill to stock clone, isolated trial | 3,128 | 31 | 12 | 1,889 | 25 gained, 0 lost |
+
+Exact-sample counts omit requests that lack floor on one side. This removes an important benefit of the fill. Of the original 12 protected gains, ten were complete on this fill run. Eight matched the disabled run and all eight lost floor. Four of the 12 were unavailable on at least one side. The wider comparison also found two losses outside the original set. These are fresh results. The earlier 28 gains and 12 losses came from a different set of active targets.
+
+| Controlled walk | Outdoor crossing, reverse query | IDEA approach |
+|---|---|---|
+| Stock | 212.86 m, 132 intermediate checkpoints | 168.77 m, outside interaction range |
+| Current fill, ordinary direct queries | Partial, no movement | Partial, timed out after 150.15 m |
+| Fill disabled | 213.20 m, 132 intermediate checkpoints | 168.56 m, outside interaction range |
+| Stock clone in the fill bundle | 212.81 m, 132 intermediate checkpoints | 168.52 m, outside interaction range |
+| Current fill, separate focused walk using two forward legs | 208.89 m, 127 intermediate checkpoints | 168.36 m, outside interaction range |
+
+The stock and disabled walks matched on every path corner for both requests. Measured distances include the player's actual movement between checkpoints. An earlier stock repeat also crossed in 212.87 m with 132 intermediate checkpoints. Separate opposite-direction checks passed on stock (208.33 m) and the original fill (204.35 m in a full survey and 204.38 m in a focused survey). The ordinary fill also stopped short of IDEA after 151.78 m in that full survey. No IDEA interaction was verified.
+
+Three interrupted disabled-fill attempts were excluded. The third recorded timeouts at 126 of 132 and 117 of 123 intermediate checkpoints before the batch ended without clean disposal. The matched repeat used the original two walks with the same time limits. All successful movement here was staged player travel. No provider change qualified for populated bot or same-bot combat testing. These results cannot establish autonomous bot movement, combat return, or extraction.
+
+### Repacking controls
+
+The [local writer](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/927b28f37b426c9264278c54211e6f869f118ba0/tools/navmesh/repair.py) reserialized the unchanged mesh and reproduced the original fill bundle byte for byte. It reloaded both that output and a stock clone independently. The round-trip manifest has different formatting and the same JSON values. The trial registered one fill with 234 stable door links and no duplicate registrations. One earlier attempt failed before launch because the generated directory could not be read. All three file hashes were verified after copying.
+
+All 138 focused direct outcomes matched the full original-fill run on the same driver and scanner. Of those, 134 matched on exact samples. Four container requests were inactive in both. All 21 priority failures again passed as two forward searches. Two container approaches without verified arrival were refused before movement. Neither acquired a walk success.
+
+All 12 protected gains were complete on an earlier original-fill screen. Three other container requests in the wider comparison were unavailable then. The later focused walk matched ten protected gains. The full three-walk original-fill survey and the focused round trip matched eight. Missing container states remain unresolved for those runs. All 32 nearby controls stayed complete.
+
+The stock clone replaced all fill tiles with stock tiles. It retained the 32 stock probes and substituted 32 additional stock samples for the 32 fill probes. Both sets passed before the loader emptied the original data. At that point the two surfaces overlapped, so these checks alone could not prove replacement. The loader then reported the original data emptied, with the original handle still present. The clone registered on a separate handle for agent `-334000983`. All 234 door links remained stable without duplicates.
+
+The clone matched stock on all 4,126 identically sampled outcomes and every corner of both walks. One quest trigger with different samples changed from blocked to partial. Across all four configurations, 1,672 requests had identical samples. The clone completed all 21 priority requests and all 32 nearby controls. Like native stock, it lacked floor for **all 12 protected gains**. This rules it out as a repair.
+
+The trial rows above compare separately validated requests. The ordinary report rejects this pairing because the clone has a candidate manifest. The fixed controls and walks matched. Only the bundle and its accompanying manifest changed in the staged fill files. The clone's bundle, manifest and recipe have SHA-256 prefixes `1EBCF1169D48`, `9EC7703E0206` and `C3B38B315BE5`. The round-trip recipe starts with `D937B0D37345`.
+
+### How much faster is screening?
+
+A focused Interchange screen asked 69 explicit origin and target pairs in both directions. That gave 138 direct queries, including the priority losses, gains and 32 nearby controls. The following two empty raids used identical plugin hashes, the normal deployment settings and separate clients. The full Scan used automatically selected origins, so it is a timing comparison only. The Walk runs supplied the shared origin for route comparisons.
+
+| Wall time in seconds | Full Scan | Focused Scan |
+|---|---:|---:|
+| Driver acceptance to entry menu | 32.63 | 32.80 |
+| Entry menu to play | 1.93 | 0.44 |
+| Play to raid request | 3.44 | 3.14 |
+| Raid request to game start | 151.36 | 134.24 |
+| Game start to driver observing scan completion | 52.35 | 18.93 |
+| Completion to menu ready | 14.32 | 14.15 |
+| Menu ready to quit | 15.18 | 2.19 |
+| **Total** | **271.21** | **205.89** |
+
+The scanner and menu waits together saved **47.58 seconds** in this pair. Within the work interval, the scanner's own world-to-complete timestamps fell from 51.50 to 18.39 seconds. The two menu waits saved 14.47 seconds. The entire 65.32-second difference includes 17.12 seconds of faster startup. That part varied independently.
+
+Matching took 0.12 seconds in each run. Map loading took 36.45 and 35.94 seconds, creation 5.09 and 5.17 seconds, and object pooling 84.95 and 66.99 seconds. Pooling ended 24.76 and 26.02 seconds before game start. These phases are part of the raid request to game start interval.
+
+The timing pair excluded travel. In separate Walk runs the outdoor crossing took 135.42 seconds on stock, 131.37 with the fill disabled and 122.45 on the stock clone. The focused two-leg crossing took 129.63 seconds. These are elapsed times from walk start to the recorded outcome. Frame rate and path length can both vary.
+
+Eight earlier empty runs took 83.49–103.48 seconds from request to game start. Each made a bot generation request despite having no bots in play. Those requests took 1.11–2.04 seconds and overlapped preparation. Adding them to the load total would double count time. The logs do not isolate the deployment countdown. The 90–130 second estimate for a complete cold screen was too low.
+
+The first focused attempt stopped on an invalid area-cost argument. It kept the full return delay and restored the runtime. The corrected probe supplies the engine's costs for all 32 areas. Successful screens require a settled mesh, current menu observations, completed output, both disposal signals and a stable profile save to shorten the waits. We kept cold launches because the fill empties the original surface in place, the scanner tracks one world and a second raid cannot yet prove equivalent surface and profile state.
+
 ## Local rebuild previews
 
 The [preview tool](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/navigation-comparison/testing/Scanner/Rebuild.cs) builds a bounded mesh from scene physics colliders in memory after the normal scan. Both test raids verified removal of the temporary registration before returning to the menu.
@@ -218,6 +311,8 @@ The Factory retry passed with no fallback in 80 live muzzle samples for Tagilla.
 
 The extraction harness passed 2,585 checks, the Woods interaction suite passed 105 and the SPT 5 suite passed 23. The report suite passed 35 tests. The staging tests restored all six configurations and verified 11 upstream bundle hashes. The fill and plugin checks also passed. These checks cover the tools and simulated cases. The raid tables use separate in-game observations.
 
+The follow-up passed 61 runner and reporting tests and 22 offline mesh tests. The six staging configurations and 11 upstream hash checks passed again, including interrupted staging and contamination tests. Release builds of the scanner, driver, fill checks and plugin checks completed without warnings or errors. Both check programs passed. Rebuilding with the original assembly version metadata reproduced the final two trial DLLs byte for byte.
+
 ### Build identification
 
 The following are SHA-256 prefixes of the tested DLLs. A rebuild from a later commit can change the assembly metadata.
@@ -233,3 +328,8 @@ The following are SHA-256 prefixes of the tested DLLs. A rebuild from a later co
 | Scanner with the longer walk allowance | `7F9214664AEA` |
 | Raid Observer for empty and populated raids | `F2612B9E12C6`, `969EC16BAAD8` |
 | ORBIT observer before and after the additional diagnostics | `01DA6538E14F`, `D9F4B6BFAFC9` |
+| Follow-up timing comparison, driver and scanner | `B2D5F483D785`, `086BFD2EC837` |
+| Two-direction walk and stock repeat, driver and scanner | `B18608DE45B5`, `213735BCC9DB` |
+| Final Interchange controls, driver and scanner | `FC77FC9A44A3`, `C1A473F3E5B1` |
+
+The [survey pins](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/b1486892297f658fa1742dd1f1bd5ca16f5a40a9/testing/stage.ps1#L22-L34) identify all eleven original Waypoints bundles. The [Interchange pins](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/b1486892297f658fa1742dd1f1bd5ca16f5a40a9/testing/candidate.py) identify the stock asset file, original Pathing Fixes bundle and original manifest. All comparisons use local copies. No derived game files are published.
