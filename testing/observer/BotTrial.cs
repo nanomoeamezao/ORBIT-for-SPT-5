@@ -308,33 +308,46 @@ internal sealed class BotTrial(BotTrial.Spec spec, string map, string profile, A
                 .25f, Geometry, QueryTriggerInteraction.Ignore);
     }
 
-    private bool SegmentClear(Vector3 from, Vector3 to)
+    private bool RejectRoute(int segment, string reason, Vector3 point, string obstacle = null)
     {
+        emit("bot_trial_obstruction", new { spec.target, spec.origin, segment, reason, obstacle, at = At(point),
+            from = At(route[Math.Max(0, segment - 1)]), to = At(route[segment]) });
+        return false;
+    }
+
+    private bool RouteFloor(int segment, Vector3 point) => SafeFloor(point)
+        || RejectRoute(segment, DangerZones.IsInside(point) ? "danger_zone" : "unsupported_floor", point);
+
+    private bool SegmentClear(int segment)
+    {
+        var from = route[segment - 1];
+        var to = route[segment];
         var delta = to - from;
         var corridor = new Bounds(from, Vector3.zero);
         corridor.Encapsulate(to);
         corridor.Expand(new Vector3(.6f, 2f, .6f));
-        if (zones.Any(zone => zone != null && zone.enabled && zone.Collider is { } volume
-            && volume != null && volume.enabled && volume.bounds.Intersects(corridor))
-            || blocksMine(from, [to], out _)) return false;
+        var border = zones.FirstOrDefault(zone => zone != null && zone.enabled && zone.Collider is { } volume
+            && volume != null && volume.enabled && volume.bounds.Intersects(corridor));
+        if (border != null) return RejectRoute(segment, "border_bounds", from, border.name);
+        if (blocksMine(from, [to], out var mine)) return RejectRoute(segment, "mine", from, mine);
         if (delta.sqrMagnitude > .0001f && Physics.CapsuleCast(from + Vector3.up * .55f, from + Vector3.up * 1.5f,
-            .25f, delta.normalized, out _, delta.magnitude, Geometry, QueryTriggerInteraction.Ignore))
-            return false;
+            .25f, delta.normalized, out var hit, delta.magnitude, Geometry, QueryTriggerInteraction.Ignore))
+            return RejectRoute(segment, "clearance", hit.point, hit.collider?.name);
         return true;
     }
 
     private IEnumerable<bool> RouteSafety()
     {
-        yield return SafeFloor(route[0]);
+        yield return RouteFloor(0, route[0]);
         for (var i = 1; i < route.Length; i++)
         {
             var from = route[i - 1];
             var to = route[i];
-            if (!SegmentClear(from, to))
+            if (!SegmentClear(i))
             { yield return false; yield break; }
             var steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(from, to) / .4f));
             for (var j = 1; j <= steps; j++)
-                yield return SafeFloor(Vector3.Lerp(from, to, (float)j / steps));
+                yield return RouteFloor(i, Vector3.Lerp(from, to, (float)j / steps));
         }
     }
 
@@ -381,7 +394,12 @@ internal sealed class BotTrial(BotTrial.Spec spec, string map, string profile, A
         }
         inside = InTrigger(at) && Mathf.Abs(at.y - route[^1].y) <= FloorTolerance && agent.Player.MovementContext.IsGrounded;
         if (agent.Objective.Status == ObjectiveStatus.Extracting && !inside)
+        {
+            emit("bot_trial_arrival", new { spec.target, spec.origin, at = At(at), end = At(route[^1]),
+                in_bounds = trigger.bounds.Contains(at), closest = At(trigger.ClosestPoint(at)),
+                height_delta = at.y - route[^1].y, grounded = agent.Player.MovementContext.IsGrounded });
             Finish("outside_trigger_or_wrong_floor");
+        }
     }
 
     private static bool Rescue(Agent agent)

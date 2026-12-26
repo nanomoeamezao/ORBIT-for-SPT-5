@@ -4,6 +4,10 @@ OpenAI Codex adapted [MrFums' RC1](https://github.com/MrFums/ORBIT-for-SPT-5/tre
 
 ## Install
 
+The `navigation-comparison` branch is a source experiment. For the tested pair, build [Waypoints for SPT 5](https://github.com/nanomoeamezao/SPT-Waypoints/blob/navigation-comparison/SPT5/README.md) and [Pathing Fixes](https://github.com/nanomoeamezao/PathingFixes-SPT5/tree/navigation-comparison) from their matching branches. Copy only the `navmesh` directory from [DrakiaXYZ's 1.9.0 release](https://github.com/DrakiaXYZ/SPT-Waypoints/releases/tag/1.9.0) beside the SPT 5 DLL under `BepInEx/plugins/DrakiaXYZ-Waypoints`. Keep `EnableCustomNavmesh` enabled. The [comparison](NAVIGATION-COMPARISON.md) lists the maps that accept a replacement and those that keep a different surface.
+
+The steps below describe the original packaged test build. The separate navigation source archive contains test tools and documentation only.
+
 1. Close the game and server. Install BigBrain and the separate SPT 5 Pathing Fixes package. Disable Questing Bots, Looting Bots, Phobos and other bot controllers or sleep mods. Remove old ORBIT binaries, including any loose duplicate DLLs.
 2. To use [SAIN 4.5.1 for SPT 5](https://github.com/nanomoeamezao/SAIN/tree/spt5-48982), install the matching client, server and Waypoints 1.9.0. Turn off **SAIN Extract Behavior** in the active preset and restart. Leave the SAIN combat and squad priorities at 20 and 22, above ORBIT at 19. Without SAIN, native combat remains available.
 3. Extract both folders from this ZIP to the SPT root. The pair is `BepInEx/plugins/ORBIT/ORBIT.dll` and `SPT_Runtime/user/mods/ORBIT/Orbit.Server.dll`. The latter contains the Blazor editor and zone resources. Keep existing user settings. Verify the SHA-256 sidecar before installing.

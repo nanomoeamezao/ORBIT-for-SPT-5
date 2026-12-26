@@ -1,5 +1,7 @@
 # ORBIT solo SPT 5 test report
 
+The [navigation follow-up](NAVIGATION-COMPARISON.md) tests the author's map bundles, replacement ownership and physical movement separately. The earlier survey manifests below contained the Waypoints DLL without the map bundles.
+
 OpenAI Codex ran these tests on 25–26 December 2026 against SPT 5.0.0 and EFT 48982. The candidate is ORBIT 1.0.1-test.1 with the matching Pathing Fixes test build, [SAIN 4.5.1 cf0a332b](https://github.com/nanomoeamezao/SAIN/tree/cf0a332b121913be3242356a00eebcac118ece91), BigBrain 2.0.0 and Waypoints 1.9.0. See the [fork writeup](ORBIT-FORK.md) for the implementation and [setup guide](SPT5-TEST.md) for installation and rollback.
 
 ## Verdict

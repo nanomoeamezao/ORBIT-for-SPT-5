@@ -6,14 +6,18 @@ from zipfile import ZIP_DEFLATED, ZipFile
 orbit = Path(__file__).resolve().parents[1]
 pathing = orbit.parent / "pathing-fixes-spt5"
 source = {
-    orbit: ("ORBIT-FORK.md", "NAVIGATION-RESULTS.md", "TEST-RESULTS.md", "SPT5-TEST.md", "scripts/PackageNavigation.py",
+    orbit: ("ORBIT-FORK.md", "NAVIGATION-RESULTS.md", "NAVIGATION-COMPARISON.md", "TEST-RESULTS.md", "SPT5-TEST.md", "scripts/PackageNavigation.py",
             "testing/observer/BotTrial.cs", "testing/observer/BotTrial.md", "testing/observer/OrbitObserver.cs",
             "testing/observer/OrbitObserver.csproj", "LICENSE"),
     pathing: ("LICENSE", "TEST-BUILD.md", "testing/.gitignore", "testing/README.md", "testing/catalog.py",
               "testing/prepare.ps1", "testing/report.py", "testing/run.ps1", "testing/test_report.py",
+              "testing/stage.ps1", "testing/test_stage.ps1", "testing/navigation_report.py", "testing/test_navigation_report.py",
               "testing/driver/Driver.cs", "testing/driver/Entry.cs", "testing/driver/Exit.cs",
+              "testing/driver/NavigationProbe.cs", "testing/driver/NavigationStack.cs",
+              "testing/driver/StackChecks/Program.cs", "testing/driver/StackChecks/StackChecks.csproj",
               "testing/driver/NavRaidDriver.csproj", "testing/driver/launch.py",
               "testing/Scanner/Scanner.csproj", "testing/Scanner/DoorWalk.cs", "testing/Scanner/Hazards.cs", "testing/Scanner/Paths.cs",
+              "testing/Scanner/Rebuild.cs", "testing/Scanner/RebuildWindow.cs",
               "testing/Scanner/Scan.cs", "testing/Scanner/Targets.cs", "testing/Scanner/Walk.cs")
 }
 files = {}
