@@ -152,7 +152,7 @@ Among 1,716 requests with identical samples across all three runs, 21 clear stoc
 
 ## Follow-up on the five fallback variants
 
-The [surface checks](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/927b28f37b426c9264278c54211e6f869f118ba0/tools/navmesh/README.md#check-an-existing-navigation-surface) use the observed AI scene and registered surface. The [replay guide](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/927b28f37b426c9264278c54211e6f869f118ba0/testing/README.md#replaying-interchange) covers the saved evidence, cold-screen procedure and [timing tool](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/927b28f37b426c9264278c54211e6f869f118ba0/testing/raid_timing.py). The [trial procedure](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/927b28f37b426c9264278c54211e6f869f118ba0/testing/README.md#local-interchange-trials) keeps experimental inputs out of normal comparisons. OpenAI Codex added this tooling and ran the follow-up using [Raid Tools and Raid Observer](https://github.com/nanomoeamezao/SPT-Raid-Tools/tree/19f82e27b7b8c1290e8eff9e87b439da7b8ffc4e).
+The [surface checks](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/83fca65cc40fb1e5f167ed79c3beb8810d8275f9/tools/navmesh/README.md#check-an-existing-navigation-surface) use the observed AI scene and registered surface. The [replay guide](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/83fca65cc40fb1e5f167ed79c3beb8810d8275f9/testing/README.md#replaying-interchange) covers the saved evidence, cold-screen procedure and [timing tool](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/83fca65cc40fb1e5f167ed79c3beb8810d8275f9/testing/raid_timing.py). The [trial procedure](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/83fca65cc40fb1e5f167ed79c3beb8810d8275f9/testing/README.md#local-interchange-trials) keeps experimental inputs out of normal comparisons. OpenAI Codex added this tooling and ran the follow-up using [Raid Tools and Raid Observer](https://github.com/nanomoeamezao/SPT-Raid-Tools/tree/19f82e27b7b8c1290e8eff9e87b439da7b8ffc4e).
 
 ### Which Waypoints bundles fit EFT 48982?
 
@@ -206,9 +206,11 @@ Three interrupted disabled-fill attempts were excluded. The third recorded timeo
 
 ### Repacking controls
 
-The [local writer](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/927b28f37b426c9264278c54211e6f869f118ba0/tools/navmesh/repair.py) reserialized the unchanged mesh and reproduced the original fill bundle byte for byte. It reloaded both that output and a stock clone independently. The round-trip manifest has different formatting and the same JSON values. The trial registered one fill with 234 stable door links and no duplicate registrations. One earlier attempt failed before launch because the generated directory could not be read. All three file hashes were verified after copying.
+The [local writer](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/83fca65cc40fb1e5f167ed79c3beb8810d8275f9/tools/navmesh/repair.py) reserialized the unchanged mesh and reproduced the original fill bundle byte for byte. It reloaded both that output and a stock clone independently. The round-trip manifest has different formatting and the same JSON values. The trial registered one fill with 234 stable door links and no duplicate registrations. One earlier attempt failed before launch because the generated directory could not be read. All three file hashes were verified after copying.
 
-All 138 focused direct outcomes matched the full original-fill run on the same driver and scanner. Of those, 134 matched on exact samples. Four container requests were inactive in both. All 21 priority failures again passed as two forward searches. Two container approaches without verified arrival were refused before movement. Neither acquired a walk success.
+The focused round trip and a fresh original-fill control used the same two requested container walks, scanner, driver, settings and profile seed. Only the recipe identity and the formatting of the fill manifest differed. Of 138 directed requests, 132 matched on target and state. All 132 had the same outcome, including 128 with identical floor samples and four inactive container queries. Six more container queries changed availability and remain unresolved. Both runs refused the two unverified approaches before movement. Both found two clear forward legs for all 21 partial paths.
+
+As a separate cross-check, the round trip matched all 138 direct outcomes from a full original-fill survey, including 134 exact samples and four inactive requests. That survey used different walk requests. The trial scorer requires a matched original-fill baseline and rejects that survey as a trial baseline.
 
 All 12 protected gains were complete on an earlier original-fill screen. Three other container requests in the wider comparison were unavailable then. The later focused walk matched ten protected gains. The full three-walk original-fill survey and the focused round trip matched eight. Missing container states remain unresolved for those runs. All 32 nearby controls stayed complete.
 
@@ -217,6 +219,8 @@ The stock clone replaced all fill tiles with stock tiles. It retained the 32 sto
 The clone matched stock on all 4,126 identically sampled outcomes and every corner of both walks. One quest trigger with different samples changed from blocked to partial. Across all four configurations, 1,672 requests had identical samples. The clone completed all 21 priority requests and all 32 nearby controls. Like native stock, it lacked floor for **all 12 protected gains**. This rules it out as a repair.
 
 The trial rows above compare separately validated requests. The ordinary report rejects this pairing because the clone has a candidate manifest. The fixed controls and walks matched. Only the bundle and its accompanying manifest changed in the staged fill files. The clone's bundle, manifest and recipe have SHA-256 prefixes `1EBCF1169D48`, `9EC7703E0206` and `C3B38B315BE5`. The round-trip recipe starts with `D937B0D37345`.
+
+The scorer flags both experiments as incomplete against the frozen set of gains. Four protected requests were unavailable in the matched round-trip pair. The clone lost floor for ten protected requests present in its matched original-fill control. The other two were absent from that control.
 
 ### How much faster is screening?
 
@@ -311,7 +315,7 @@ The Factory retry passed with no fallback in 80 live muzzle samples for Tagilla.
 
 The extraction harness passed 2,585 checks, the Woods interaction suite passed 105 and the SPT 5 suite passed 23. The report suite passed 35 tests. The staging tests restored all six configurations and verified 11 upstream bundle hashes. The fill and plugin checks also passed. These checks cover the tools and simulated cases. The raid tables use separate in-game observations.
 
-The follow-up passed 61 runner and reporting tests and 22 offline mesh tests. The six staging configurations and 11 upstream hash checks passed again, including interrupted staging and contamination tests. Release builds of the scanner, driver, fill checks and plugin checks completed without warnings or errors. Both check programs passed. Rebuilding with the original assembly version metadata reproduced the final two trial DLLs byte for byte.
+The follow-up passed 62 runner and reporting tests and 22 offline mesh tests. The six staging configurations and 11 upstream hash checks passed again, including interrupted staging and contamination tests. Release builds of the scanner, driver, fill checks and plugin checks completed without warnings or errors. Both check programs passed. Rebuilding with the original assembly version metadata reproduced the final two trial DLLs byte for byte.
 
 ### Build identification
 
