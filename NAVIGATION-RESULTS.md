@@ -1,6 +1,6 @@
 # Navigation and raid evidence for ORBIT 1.0.1-test.1
 
-Read the [four-way comparison](NAVIGATION-COMPARISON.md) for results with Waypoints map bundles. The original survey and chance-exit manifests here contain the Waypoints DLL and no Waypoints bundles. The gap distances below describe that earlier setup.
+Read the [four-way comparison](NAVIGATION-COMPARISON.md) for the original Waypoints bundles and the [Customs follow-up](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/main/CUSTOMS-48982.md) for the locally converted mesh. The survey and chance-exit manifests here contain the Waypoints DLL without map bundles. The gap distances below describe that earlier setup.
 
 OpenAI Codex ran these solo tests against SPT 5.0.0, EFT 48982, BigBrain 2.0.0, Waypoints 1.9.0 and [SAIN cf0a332b](https://github.com/nanomoeamezao/SAIN/tree/cf0a332b121913be3242356a00eebcac118ece91). See the [fork writeup](ORBIT-FORK.md) for source links and the [runner guide](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/main/testing/README.md) for reproduction. [Raid Tools 19f82e2](https://github.com/nanomoeamezao/SPT-Raid-Tools/tree/19f82e27b7b8c1290e8eff9e87b439da7b8ffc4e) provided the invisible desktop, Raid Driver and Raid Observer infrastructure. Software rendering, an isolated loopback server and a disposable test profile kept the regular install out of the trials.
 

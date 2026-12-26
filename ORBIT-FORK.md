@@ -15,6 +15,8 @@ OpenAI Codex prepared version 1.0.1-test.1 for SPT 5.0.0, EFT build 48982, BigBr
 
 ## Automatic navigation survey
 
+The [Customs follow-up](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/main/CUSTOMS-48982.md) covers the optional Waypoints conversion on EFT 48982. It includes the three lost approaches, the two controlled ORBIT trials and instructions for restoring the original files.
+
 The [navigation comparison](NAVIGATION-COMPARISON.md) follows up on the original survey. OpenAI Codex added [registration checks](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/navigation-comparison/testing/driver/NavigationProbe.cs), [paired route scoring](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/navigation-comparison/testing/navigation_report.py) and [local rebuild previews](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/navigation-comparison/testing/Scanner/Rebuild.cs). This branch's source pack includes those tools alongside the original scanner and walker. The door and fill fixes live in the companion plugins.
 
 The [runner and reproduction guide](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/navigation-comparison/testing/README.md) live beside Pathing Fixes so the tool also works without ORBIT. OpenAI Codex wrote the scanner, walker and observers using [SPT Raid Tools](https://github.com/nanomoeamezao/SPT-Raid-Tools/tree/19f82e27b7b8c1290e8eff9e87b439da7b8ffc4e). The [survey results](NAVIGATION-RESULTS.md) separate path queries from measured movement and gameplay outcomes.

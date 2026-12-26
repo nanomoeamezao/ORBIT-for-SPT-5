@@ -1,10 +1,10 @@
 # SPT 5 navigation comparison
 
-OpenAI Codex ran these solo tests on SPT 5.0.0, EFT 48982. The earlier [navigation survey](NAVIGATION-RESULTS.md) compared ORBIT revisions. Its recorded plugin manifests included Waypoints 1.9.0 without map bundles. This follow-up compares navigation providers with the [author's 1.9.0 map bundles](https://github.com/DrakiaXYZ/SPT-Waypoints/releases/tag/1.9.0) in every Waypoints run.
+OpenAI Codex ran these solo tests on SPT 5.0.0, EFT 48982. The earlier [navigation survey](NAVIGATION-RESULTS.md) compared ORBIT revisions with the Waypoints DLL alone. The 48 surveys here used the [author's 1.9.0 map bundles](https://github.com/DrakiaXYZ/SPT-Waypoints/releases/tag/1.9.0) in every Waypoints run. A [later Customs trial](#customs-conversion) evaluated a locally converted bundle separately.
 
 ## Recommendation
 
-The original bundles still work on seven of the twelve direct-launch map variants. For testing both plugins together, use the [Waypoints compatibility build](https://github.com/nanomoeamezao/SPT-Waypoints/blob/navigation-comparison/SPT5/README.md) with the [matching Pathing Fixes branch](https://github.com/nanomoeamezao/PathingFixes-SPT5/tree/navigation-comparison). Keep the SPT 5 DLL when copying the author's bundles. The older combination can register competing Shoreline meshes and duplicate links. The tests below cover the repaired pair.
+The original bundles worked on seven of the twelve direct-launch map variants. For testing both plugins together, use the [Waypoints compatibility build](https://github.com/nanomoeamezao/SPT-Waypoints/blob/navigation-comparison/SPT5/README.md) with [Pathing Fixes](https://github.com/nanomoeamezao/PathingFixes-SPT5/tree/main). Keep the SPT 5 DLL when copying the author's bundles. The older combination can register competing Shoreline meshes and duplicate links.
 
 | Maps | Recommendation from these trials |
 |---|---|
@@ -12,7 +12,8 @@ The original bundles still work on seven of the twelve direct-launch map variant
 | Streets and Lighthouse | The repaired pair supported controlled departures at E8 and Coastal South Road. Other routes still regressed. Test autonomous exit selection and squads separately. |
 | Shoreline | Use a single replacement provider. The vehicle position gained floor, but the road and pier still failed movement checks. |
 | Reserve and Labs | Retain the existing choice pending interaction and floor checks. Gains came with lost routes. |
-| Customs and both Ground Zero variants | Allow fallback to the game's mesh. Forcing a default-agent bundle here has no evidence of working. |
+| Customs | The original bundle leaves the game's mesh active. The optional [Customs conversion](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/main/CUSTOMS-48982.md) gained 15 clear routes and lost three. Mazuto upstairs remains inaccessible. |
+| Both Ground Zero variants | Keep the game's mesh. The shared Waypoints bundle failed the compatibility checks on both variants. |
 | Woods | Allow the Pathing Fixes fill when Waypoints falls back. It gained 18 clear requests without a measured loss in the matched set. |
 | Interchange | Keep the current fill experimental. [Two forward searches](#interchange-search-and-movement) recovered 21 direct failures in testing. No geometry change or new bot behavior is recommended. |
 
@@ -85,7 +86,7 @@ The five remaining map variants had no active default-agent surface for the 1.9.
 
 | Map | Active geometry with both repaired plugins | Pathing-only comparison with stock |
 |---|---|---|
-| Customs | Original | 6,408 matched, no clear-route changes |
+| Customs | Original with the 1.9.0 bundle | 6,408 matched, no clear-route changes. The [conversion trial](#customs-conversion) used a separate sample. |
 | Ground Zero | Original | 4,352 matched, no clear-route changes |
 | Ground Zero high | Original | 4,360 matched in a separate repeat, no clear-route changes |
 | Interchange | Pathing Fixes fill | The automatic anchor pairs differed. See the shared-origin repeat below. |
@@ -160,13 +161,21 @@ OpenAI Codex checked each original Waypoints 1.9.0 bundle against the surface ob
 
 | Variant | Stock tiles | Waypoints tiles | Decision |
 |---|---:|---:|---|
-| Customs | 989 | 3,396 | Keep game navigation. Radius, height, climb, slope and cell size match, but tile coverage and boundaries differ. |
+| Customs | 989 | 3,396 | Reject the original bundle. Build settings match apart from the agent, but tile coverage and boundaries differ. See the [selective conversion](#customs-conversion). |
 | Ground Zero | 1,080 | 3,305 | Keep game navigation. Level 508 has a 0.07 m cell size versus about 0.110 m in the bundle. |
 | Ground Zero high | 1,080 | 3,305 | Keep game navigation. Level 512 references a different asset from level 508, with the same cell-size mismatch. |
 | Woods | 6,552 global and 38 depot | 6,277 | Keep the current global fill and the separate depot. The two stock surfaces share an agent. The recorded replacement retained the depot. |
 | Interchange | 2,408 | 3,350 | Keep the current fill. Stock and Waypoints differ in climb (0.33 vs 0.38 m), radius (0.31 vs 0.33 m), height (1.78 vs 1.70 m) and cell size (0.07 vs 0.11 m). |
 
-These are serialized tile counts, including empty records. They do not measure walkable area. The seven working variants keep their existing loader and bundles. No Waypoints conversion passed offline screening.
+These are serialized tile counts, including empty records. They do not measure walkable area. The original bundles failed the checks for direct replacement on all five variants. The seven working variants keep their existing bundles.
+
+### Customs conversion
+
+The [Customs testing report](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/main/CUSTOMS-48982.md) covers a separate conversion for EFT 48982. It retained 681 stock tiles and replaced 308 using Waypoints geometry for the Customs agent. The original bundle still falls back, so the count of seven working variants out of twelve stays unchanged.
+
+Across 8,700 matched queries from two eastern spawns, Unity completed 737 paths on stock and 854 on the conversion. The scanner found 245 clear routes on stock and 257 on the conversion. A shut door blocked one previously clear approach and terrain blocked two. The scans used different plugin builds.
+
+The player completed six walking legs. All 95 path checks passed in each populated raid, but neither controlled ORBIT bot completed the round trip. The [movement results](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/main/CUSTOMS-48982.md#what-moved-in-game) show where each bot stopped following the test objective.
 
 ### Interchange search and movement
 

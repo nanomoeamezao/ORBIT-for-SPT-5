@@ -4,7 +4,9 @@ OpenAI Codex adapted [MrFums' RC1](https://github.com/MrFums/ORBIT-for-SPT-5/tre
 
 ## Install
 
-The `navigation-comparison` branch is a source experiment. For the tested pair, build [Waypoints for SPT 5](https://github.com/nanomoeamezao/SPT-Waypoints/blob/navigation-comparison/SPT5/README.md) and [Pathing Fixes](https://github.com/nanomoeamezao/PathingFixes-SPT5/tree/navigation-comparison) from their matching branches. Copy only the `navmesh` directory from [DrakiaXYZ's 1.9.0 release](https://github.com/DrakiaXYZ/SPT-Waypoints/releases/tag/1.9.0) beside the SPT 5 DLL under `BepInEx/plugins/DrakiaXYZ-Waypoints`. Keep `EnableCustomNavmesh` enabled. The [comparison](NAVIGATION-COMPARISON.md) lists the maps that accept a replacement and those that keep a different surface.
+For the [navigation comparison](NAVIGATION-COMPARISON.md), build [Waypoints for SPT 5](https://github.com/nanomoeamezao/SPT-Waypoints/blob/navigation-comparison/SPT5/README.md) and [Pathing Fixes](https://github.com/nanomoeamezao/PathingFixes-SPT5/tree/main). Copy only the `navmesh` directory from [DrakiaXYZ's 1.9.0 release](https://github.com/DrakiaXYZ/SPT-Waypoints/releases/tag/1.9.0) beside the SPT 5 DLL under `BepInEx/plugins/DrakiaXYZ-Waypoints`. Keep `EnableCustomNavmesh` enabled.
+
+**Customs on EFT 48982** uses the game's mesh with the original 1.9.0 bundle. To try the [tested conversion](https://github.com/nanomoeamezao/PathingFixes-SPT5/blob/main/CUSTOMS-48982.md#try-the-conversion), generate the replacement locally and install it after copying the original bundles. Only `navmesh/bigmap-navmesh.bundle` changes alongside the matching Waypoints DLL. Keep the standard Pathing Fixes room package. The optional Mazuto stairs experiment failed bot movement tests.
 
 The steps below describe the original packaged test build. The separate navigation source archive contains test tools and documentation only.
 
