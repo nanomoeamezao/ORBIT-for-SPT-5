@@ -207,6 +207,38 @@ var arrivalFailure = typeof(GotoObjectiveAction).GetMethod("TrackArrivalFailure"
 for(int i=0;i<3;i++) arrivalFailure.Invoke(failedPath.Goto,new object[]{fp,failedPath.Exit});
 Check(fp.Objective.Location == null && fp.SoloExtractTarget == null && fp.Bot.LeaveData.Removals == 0, "3-strike fallback cannot force car extraction outside trigger");
 
+foreach (var exitName in new[] { "Coastal_South_Road", "E8_yard" })
+{
+    var trial = new Scenario();
+    trial.Car.Settings.Name = exitName;
+    trial.Car.Settings.ExfiltrationType = EExfiltrationType.Individual;
+    trial.Car.Status = EExfiltrationStatus.RegularMode;
+    var volume = trial.Car.GetComponent<Collider>();
+    volume.Closest = p => p.x > 0 ? new Vector3(0, p.y, p.z) : p;
+    var bot = trial.Add(true, new(.36f, 0, 0), ObjectiveStatus.None);
+    trial.Tick(0);
+    trial.Tick(.2f);
+    Check(bot.Objective.Status != ObjectiveStatus.Extracting, "overlapping bounds outside the exit must not start a countdown");
+    Check(!ExtractAction.ForceDespawn(bot) && bot.Bot.LeaveData.Removals == 0, "a watchdog cannot remove a bot outside the exit shape");
+    bot.Position = new(-.2f, 0, 0);
+    bot.Player.MovementContext.IsGrounded = false;
+    trial.Tick(.4f);
+    trial.Tick(.6f);
+    Check(bot.Objective.Status != ObjectiveStatus.Extracting, "passing through the exit in midair cannot start a countdown");
+    bot.Player.MovementContext.IsGrounded = true;
+    trial.Tick(.8f);
+    trial.Tick(1f);
+    Check(bot.Objective.Status == ObjectiveStatus.Extracting, "physical entry starts the ordinary countdown");
+    bot.Position = new(.36f, 0, 0);
+    trial.Tick(8f);
+    Check(bot.Bot.LeaveData.Removals == 0, "leaving the exit shape cancels departure");
+    for (var i = 0; i < 3; i++)
+        arrivalFailure.Invoke(trial.Goto, new object[] { bot, trial.Exit });
+    Check(bot.Objective.Status != ObjectiveStatus.Extracting, "three route failures outside the trigger cannot force a countdown");
+    for (var i = 81; i <= 330 && bot.Objective.Location != null; i++) trial.Tick(i * .1f);
+    Check(bot.Objective.Location == null && bot.Bot.LeaveData.Removals == 0, "a blocked exit is abandoned without forced departure");
+}
+
 var noCollider = new Scenario(false); var n = noCollider.Add(true,new(73,0,0)); noCollider.Tick(0);
 Check(n.Objective.Status == ObjectiveStatus.None, "missing collider still rejects far extraction");
 Check(!ExfilArrival.IsInside(n,noCollider.Exit), "fallback distance bounded");

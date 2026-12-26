@@ -94,6 +94,9 @@ namespace Orbit.Entities
     public class Movement { public Vector3 Target; public Vector3[] Path; public bool HasPath => Status == MovementStatus.Moving; public float DoorInteractHoldUntil; public MovementStatus Status; }
     public partial class Agent
     {
+        public readonly PlayerPort Player = new();
+        public class PlayerPort { public readonly GroundPort MovementContext = new(); }
+        public class GroundPort { public bool IsGrounded = true; }
         public readonly StallPort Stuck = new();
         public class StallPort { public StallPort Recovery => this; public StallPort Avoid => this; public void AddHint(Vector3 point) { } }
         public Agent(int id = 1) : base(id, []) { }

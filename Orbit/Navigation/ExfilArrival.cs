@@ -32,6 +32,9 @@ internal static class ExfilArrival
     internal static bool IsSharedTimer(ExfiltrationPoint exfil) =>
         exfil?.Settings?.ExfiltrationType == EExfiltrationType.SharedTimer;
 
+    internal static bool RequiresPhysicalEntry(Waypoint location) =>
+        location?.Target is ExfiltrationPoint exit && exit.Settings?.Name is "Coastal_South_Road" or "E8_yard";
+
     internal static bool IsUnavailable(ExfiltrationPoint exfil) =>
         exfil.Status == EExfiltrationStatus.NotPresent
         || exfil.Status == EExfiltrationStatus.Hidden
@@ -50,6 +53,9 @@ internal static class ExfilArrival
             return exfil.Status == EExfiltrationStatus.RegularMode && gate != null
                 && gate.DoorState == EDoorState.Open && BunkerContains(collider, agent.Position);
         }
+        if (RequiresPhysicalEntry(location))
+            return exfil.Status == EExfiltrationStatus.RegularMode && agent.Player?.MovementContext?.IsGrounded == true
+                && BunkerContains(collider, agent.Position);
         if (collider != null)
         {
             var bounds = collider.bounds;

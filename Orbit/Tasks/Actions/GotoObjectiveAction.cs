@@ -564,6 +564,8 @@ public class GotoObjectiveAction(AgentData dataset, MovementSystem movementSyste
                                 }
                                 else if (outsideWait >= ExfilOutsideTriggerForceExtractSeconds)
                                 {
+                                    if (ExfilArrival.RequiresPhysicalEntry(objective.Location))
+                                    { ExfilArrival.Abandon(agent, objective.Location); break; }
                                     if (NoBackpackExfil.RetainAfterDrop(agent, objective.Location)) break;
                                     if (Orbit.Systems.MultiStepAccess.IsConditional(exfil) || NoBackpackExfil.RequiresDrop(exfil))
                                     { objective.Status = ObjectiveStatus.Failed; break; }
@@ -775,7 +777,8 @@ public class GotoObjectiveAction(AgentData dataset, MovementSystem movementSyste
             {
                 // Force the despawn only near the exit. A distant local blockage says nothing about
                 // whether the exit is reachable from a nearby NavMesh point.
-                if (!ExfilArrival.RequiresOpenGate(location) && !ExfilArrival.IsSharedTimer(exfil)
+                if (!ExfilArrival.RequiresOpenGate(location) && !ExfilArrival.RequiresPhysicalEntry(location)
+                    && !ExfilArrival.IsSharedTimer(exfil)
                     && !Orbit.Systems.MultiStepAccess.IsConditional(exfil)
                     && !NoBackpackExfil.RequiresDrop(exfil)
                     && (agent.Position - location.Position).sqrMagnitude <= ExfilForceDespawnProximitySqr)
